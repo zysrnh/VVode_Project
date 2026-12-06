@@ -9,7 +9,7 @@
     "prepare:lyrics-only": "tsx scripts/prepare.ts --lyrics-only",
     "prepare:plan-only": "tsx scripts/prepare.ts --plan-only",
     "dev": "remotion studio",
-    "build": "remotion render src/index.ts SongVideo out/video.mp4 --codec=h264 --width=1080 --height=1920",
+    "build": "remotion render src/index.ts SongVideo out/video.mp4 --codec=h264 --crf=15 --pixel-format=yuv420p --audio-bitrate=320k --width=1080 --height=1920",
     "check": "tsx scripts/check.ts",
     "typecheck": "tsc --noEmit"
   },

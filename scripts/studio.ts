@@ -906,9 +906,7 @@ const server = http.createServer(async (req, res) => {
       const uniqueRelOut = `out/render-${Date.now()}.mp4`;
       const uniqueAbsOut = path.join(ROOT_DIR, uniqueRelOut);
       const chainCmd =
-        process.platform === 'win32'
-          ? `npm run prepare && npx remotion render src/index.ts SongVideo ${uniqueRelOut} --codec=h264 --width=1080 --height=1920`
-          : `npm run prepare && npx remotion render src/index.ts SongVideo ${uniqueRelOut} --codec=h264 --width=1080 --height=1920`;
+        `npm run prepare && npx remotion render src/index.ts SongVideo ${uniqueRelOut} --codec=h264 --crf=15 --pixel-format=yuv420p --audio-bitrate=320k --width=1080 --height=1920`;
       const started = startBackgroundJob(
         'auto',
         '1-Klik Auto Generate: Membaca lagu dengan ML lalu langsung render MP4...',
@@ -947,6 +945,9 @@ const server = http.createServer(async (req, res) => {
           'SongVideo',
           uniqueRelOut,
           '--codec=h264',
+          '--crf=15',
+          '--pixel-format=yuv420p',
+          '--audio-bitrate=320k',
           '--width=1080',
           '--height=1920',
         ],
