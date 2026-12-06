@@ -1,0 +1,36 @@
+{
+  "name": "videovode",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Auto-adapting vertical lyric video generator powered by Remotion & Whisper.cpp",
+  "scripts": {
+    "studio": "tsx scripts/studio.ts",
+    "prepare": "tsx scripts/prepare.ts",
+    "prepare:lyrics-only": "tsx scripts/prepare.ts --lyrics-only",
+    "prepare:plan-only": "tsx scripts/prepare.ts --plan-only",
+    "dev": "remotion studio",
+    "build": "remotion render src/index.ts SongVideo out/video.mp4 --codec=h264 --width=1080 --height=1920",
+    "check": "tsx scripts/check.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/captions": "^4.0.242",
+    "@remotion/cli": "^4.0.242",
+    "@remotion/google-fonts": "^4.0.242",
+    "@remotion/install-whisper-cpp": "^4.0.242",
+    "@remotion/media-utils": "^4.0.242",
+    "music-metadata": "^10.6.4",
+    "pngjs": "^7.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.242"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pngjs": "^6.0.5",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

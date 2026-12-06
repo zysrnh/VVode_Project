@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VideoVode Studio — ML Lyric Video Generator</title>
+  <style>
+    :root {
+      --bg: #0e1015;
+      --surface: #161922;
+      --surface-2: #1e222e;
+      --border: #2b3142;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --warning: #d97706;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      overflow-x: hidden;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      font-size: 14px;
+    }
+
+    header {
+      background-color: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      background-color: var(--primary);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .brand small {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      background-color: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-family: Consolas, Monaco, monospace;
+      white-space: nowrap;
+    }
+
+    .badge.ok {
+      border-color: #166534;
+      color: #4ade80;
+      background-color: #0f2419;
+    }
+
+    .badge.warn {
+      border-color: #92400e;
+      color: #fbbf24;
+      background-color: #24190c;
+    }
+
+    .subbox {
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+
+    .subbox-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+
+    .link {
+      color: #60a5fa;
+      text-decoration: none;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .link:hover {
+      text-decoration: underline;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background-color: var(--surface-2);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background-color: #282e3f;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+    }
+
+    .btn-success {
+      background-color: var(--success);
+      border-color: var(--success);
+      color: #ffffff;
+    }
+
+    .btn-success:hover:not(:disabled) {
+      background-color: #15803d;
+    }
+
+    .btn-danger {
+      background-color: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+
+    main {
+      width: 100%;
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 16px 18px 40px 18px;
+      display: grid;
+      grid-template-columns: minmax(320px, 370px) minmax(0, 1fr) minmax(300px, 340px);
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 1360px) {
+      main {
+        grid-template-columns: minmax(310px, 370px) minmax(0, 1fr);
+      }
+      .col-preview {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: 340px minmax(0, 1fr);
+        gap: 16px;
+        align-items: start;
+      }
+    }
+
+    @media (max-width: 860px) {
+      main {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .col-preview {
+        display: flex;
+        flex-direction: column;
+      }
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 16px;
+      min-width: 0;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #e2e8f0;
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 150px;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .upload-box {
+      border: 1px dashed var(--border);
+      background-color: var(--bg);
+      border-radius: 4px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .cover-thumb {
+      width: 68px;
+      height: 68px;
+      border-radius: 4px;
+      background-color: var(--surface-2);
+      border: 1px solid var(--border);
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .upload-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .upload-name {
+      font-weight: 600;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .upload-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .file-input-hidden {
+      display: none;
+    }
+
+    audio {
+      width: 100%;
+      height: 36px;
+      margin-top: 10px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+      margin: 10px 0;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--primary);
+      transition: width 0.25s ease;
+    }
+
+    .progress-fill.done {
+      background-color: var(--success);
+    }
+
+    .progress-fill.error {
+      background-color: var(--danger);
+    }
+
+    .console {
+      background-color: #090b0f;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px;
+      height: 145px;
+      overflow-y: auto;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 11px;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .lyrics-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .lyrics-table th,
+    .lyrics-table td {
+      border-bottom: 1px solid var(--border);
+      padding: 6px;
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    .lyrics-table th {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .lyrics-table input {
+      padding: 5px 7px;
+      font-size: 12px;
+    }
+
+    .col-time {
+      width: 78px;
+    }
+
+    .col-act {
+      width: 40px;
+      text-align: center;
+    }
+
+    .scene-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .scene-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 8px 10px;
+    }
+
+    .scene-row-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .scene-row-title {
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .scene-row-meta {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: Consolas, Monaco, monospace;
+    }
+
+    .video-shell {
+      width: 100%;
+      aspect-ratio: 9 / 16;
+      max-height: 560px;
+      background-color: #050608;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      margin: 0 auto;
+    }
+
+    .video-shell video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .video-placeholder {
+      padding: 24px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .stills-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+      gap: 8px;
+    }
+
+    .still-item {
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      background-color: var(--bg);
+      cursor: pointer;
+    }
+
+    .still-item img {
+      width: 100%;
+      aspect-ratio: 9 / 16;
+      object-fit: cover;
+      display: block;
+    }
+
+    .still-item span {
+      display: block;
+      padding: 4px 6px;
+      font-size: 10px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-family: Consolas, Monaco, monospace;
+    }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background-color: var(--surface-2);
+      border: 1px solid var(--primary);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 600;
+      display: none;
+      z-index: 999;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 24px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-backdrop img {
+      max-height: 90vh;
+      max-width: 90vw;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .stat-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-mark">VV</div>
+      <div>
+        <h1>VideoVode Studio</h1>
+        <small>Upload Lagu + Cover + Lirik &rarr; ML Alignment &rarr; Video 1080x1920</small>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span id="badgeWhisper" class="badge">Whisper: memeriksa...</span>
+      <span id="badgeStats" class="badge">Durasi: -</span>
+      <button id="btnRemotionStudio" class="btn" type="button">Remotion Studio</button>
+      <button id="btnRenderStills" class="btn" type="button">Preview Frame</button>
+      <button id="btnRenderVideo" class="btn" type="button">Render MP4</button>
+      <button id="btnAutoGenerate" class="btn btn-success" type="button">1-Klik Auto MP4</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="stack">
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">1. Upload Lagu &amp; Cover</div>
+        </div>
+
+        <div class="field">
+          <label>File Audio (.mp3 / .wav / .m4a / .ogg)</label>
+          <div class="upload-box">
+            <div class="upload-info">
+              <div id="audioName" class="upload-name">Belum ada audio</div>
+              <div id="audioSub" class="upload-sub">Pilih file lagu dari komputer</div>
+            </div>
+            <input id="inputAudio" class="file-input-hidden" type="file" accept=".mp3,.wav,.m4a,.ogg,audio/*" />
+            <button id="btnPickAudio" class="btn btn-sm" type="button">Pilih Audio</button>
+          </div>
+          <audio id="audioPreview" controls></audio>
+        </div>
+
+        <div class="field" style="margin-top: 14px;">
+          <label>Cover Album (.jpg / .png / .webp)</label>
+          <div class="upload-box">
+            <img id="coverPreview" class="cover-thumb" alt="Cover Album" />
+            <div class="upload-info">
+              <div class="upload-name">Album Artwork</div>
+              <div class="upload-sub">Dipakai di Intro, Vinyl Player &amp; Lock Screen</div>
+            </div>
+            <input id="inputCover" class="file-input-hidden" type="file" accept=".jpg,.jpeg,.png,.webp,image/*" />
+            <button id="btnPickCover" class="btn btn-sm" type="button">Pilih Cover</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">2. Metadata &amp; Lirik ML</div>
+        </div>
+
+        <div class="subbox">
+          <div class="subbox-head">
+            <span>Gemini Audio API (Auto-Lirik Akurat)</span>
+            <a class="link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Ambil Key Gratis &nearr;</a>
+          </div>
+          <div style="display: flex; gap: 6px;">
+            <input id="inpGeminiKey" type="password" placeholder="Tempel GEMINI_API_KEY (AIza...)" style="flex: 1;" />
+            <button id="btnSaveGeminiKey" class="btn btn-primary btn-sm" type="button">Simpan</button>
+          </div>
+          <div id="geminiStatusHint" class="hint" style="margin-top: 5px;">
+            Disimpan di file .env lokal. Kalau aktif, Gemini langsung baca vokal lagu &amp; auto-sync lirik (3-5 detik).
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div class="field">
+            <label for="inpVideoStyle">Gaya Video</label>
+            <select id="inpVideoStyle">
+              <option value="codeFlow">Code Editor Clean (Enak Dibaca)</option>
+              <option value="multiScene">11-Scene Multi-UI</option>
+            </select>
+          </div>
+          <div class="field" id="codeLangWrap">
+            <label for="inpCodeLang">Bahasa Kode</label>
+            <select id="inpCodeLang">
+              <option value="ts">TypeScript (.ts)</option>
+              <option value="php">PHP / Laravel (.php)</option>
+              <option value="py">Python (.py)</option>
+              <option value="tsx">React (.tsx)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div class="field">
+            <label for="inpTitle">Judul Lagu</label>
+            <input id="inpTitle" type="text" placeholder="Contoh: December" />
+          </div>
+          <div class="field">
+            <label for="inpArtist">Nama Artis</label>
+            <input id="inpArtist" type="text" placeholder="Contoh: Neck Deep" />
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div class="field">
+            <label for="inpLang">Bahasa Vokal (Whisper ML)</label>
+            <select id="inpLang">
+              <option value="id">Indonesia (id)</option>
+              <option value="en">English (en)</option>
+              <option value="auto">Auto Detect</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="inpClipStart">Offset LRC (detik, opsional)</label>
+            <input id="inpClipStart" type="number" min="0" step="0.5" value="0" />
+          </div>
+        </div>
+
+        <div class="field">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px;">
+            <label for="inpLyrics" style="margin-bottom: 0;">Lirik (Plain text / .LRC / Auto-Whisper)</label>
+            <button id="btnFetchLyrics" class="btn btn-sm" type="button">Cari Lirik Otomatis</button>
+          </div>
+          <textarea
+            id="inpLyrics"
+            placeholder="Tempel lirik baris per baris di sini, atau format [00:12.50] Lirik LRC.&#10;&#10;Kalau pakai Gemini API Key, boleh kosongkan (otomatis cari di LRCLIB + dengerin audio)."
+          ></textarea>
+          <div id="lrcSyncBox" class="subbox" style="display: none; margin-top: 8px; margin-bottom: 0;">
+            <div class="subbox-head">
+              <span>Sinkronkan Offset LRC (Tanpa API Key)</span>
+              <span id="audioPosBadge" class="badge">Audio: 0.00s</span>
+            </div>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <select id="selLrcLine" style="flex: 1; min-width: 160px;"></select>
+              <button id="btnSyncLrcPos" class="btn btn-sm" type="button">Cocokkan ke Posisi Audio</button>
+            </div>
+            <div class="hint">
+              Play audio di atas, pause tepat saat baris yang dipilih mulai dinyanyikan, lalu klik tombol cocokkan.
+            </div>
+          </div>
+          <div class="hint">
+            Prioritas otomatis: Gemini Audio + LRCLIB (jika API key diset) &rarr; LRC Offset &rarr; Whisper lokal.
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
+          <button id="btnSaveAndPrepare" class="btn btn-primary" type="button" style="flex: 1; justify-content: center;">
+            Proses ML Saja
+          </button>
+          <button id="btnAutoGenerateCard" class="btn btn-success" type="button" style="flex: 1; justify-content: center;">
+            1-Klik Proses &amp; Render MP4
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">Status Proses &amp; Log</div>
+          <button id="btnCancelJob" class="btn btn-danger btn-sm" type="button" style="display: none;">Batalkan</button>
+        </div>
+        <div id="jobMessage" style="font-weight: 600; font-size: 13px;">Siap.</div>
+        <div class="progress-track">
+          <div id="jobProgress" class="progress-fill"></div>
+        </div>
+        <div id="jobConsole" class="console">Belum ada aktivitas.</div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">3. Editor Lirik Hasil ML</div>
+          <div style="display: flex; gap: 6px;">
+            <button id="btnAddLyric" class="btn btn-sm" type="button">+ Baris</button>
+            <button id="btnSaveLyrics" class="btn btn-primary btn-sm" type="button">Simpan &amp; Re-Plan</button>
+          </div>
+        </div>
+        <div style="max-height: 320px; overflow-y: auto;">
+          <table class="lyrics-table">
+            <thead>
+              <tr>
+                <th class="col-time">Mulai (s)</th>
+                <th class="col-time">Selesai (s)</th>
+                <th>Teks Lirik</th>
+                <th>Kode Tampil</th>
+                <th class="col-act"></th>
+              </tr>
+            </thead>
+            <tbody id="lyricsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="cardScenes" class="card">
+        <div class="card-header">
+          <div class="card-title">4. Timeline 11 Scene (Mode Multi-UI)</div>
+          <button id="btnApplyScenes" class="btn btn-sm" type="button">Terapkan Scene</button>
+        </div>
+        <div id="sceneList" class="scene-list"></div>
+      </section>
+    </div>
+
+    <div class="stack col-preview">
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">5. Hasil Video MP4 (9:16)</div>
+          <a id="btnDownloadVideo" class="btn btn-sm" href="/media/video?download=1" style="display: none;">Download MP4</a>
+        </div>
+        <div id="videoShell" class="video-shell">
+          <div class="video-placeholder">
+            Belum ada video MP4.<br />
+            Klik <strong>Render MP4</strong> di pojok kanan atas setelah ML selesai memproses lagu.
+          </div>
+        </div>
+        <div id="videoMeta" class="stat-row"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">Preview Thumbnail Scene</div>
+          <span id="stillsCount" class="badge">0 scene</span>
+        </div>
+        <div id="stillsGrid" class="stills-grid"></div>
+        <div id="stillsEmpty" class="hint">
+          Klik tombol <strong>Preview 11 Scene</strong> di atas untuk melihat tampilan tiap scene dalam beberapa detik sebelum render full MP4.
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <div id="imgModal" class="modal-backdrop">
+    <img id="imgModalTarget" alt="Preview Scene" />
+  </div>
+
+  <script>
+    const state = {
+      data: null,
+      lyricsDraft: [],
+      droppedScenes: new Set(),
+      polling: null,
+      wasRunning: false,
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    function showToast(msg) {
+      const t = el('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        t.style.display = 'none';
+      }, 3200);
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return '0 B';
+      const mb = bytes / (1024 * 1024);
+      return mb >= 1 ? mb.toFixed(2) + ' MB' : Math.round(bytes / 1024) + ' KB';
+    }
+
+    function setButtonsDisabled(disabled) {
+      el('btnSaveAndPrepare').disabled = disabled;
+      el('btnAutoGenerate').disabled = disabled;
+      el('btnAutoGenerateCard').disabled = disabled;
+      el('btnRenderStills').disabled = disabled;
+      el('btnRenderVideo').disabled = disabled;
+      el('btnSaveLyrics').disabled = disabled;
+      el('btnApplyScenes').disabled = disabled;
+    }
+
+    async function fetchState() {
+      const res = await fetch('/api/state');
+      if (!res.ok) throw new Error('Gagal membaca state server');
+      const data = await res.json();
+      state.data = data;
+      renderAll(data);
+    }
+
+    function renderAll(data) {
+      const badgeWhisper = el('badgeWhisper');
+      if (data.gemini && data.gemini.configured) {
+        badgeWhisper.textContent = 'Gemini ML: Aktif (' + data.gemini.model + ')';
+        badgeWhisper.className = 'badge ok';
+        el('geminiStatusHint').textContent =
+          'Aktif (' + data.gemini.maskedKey + ' | ' + data.gemini.model + ') — tinggal klik Simpan & Proses ML!';
+      } else {
+        const models = data.whisperModels || [];
+        badgeWhisper.textContent =
+          models.length > 0 ? 'Mode Lokal: ' + models[0] + ' (Gemini off)' : 'Gemini ML: Belum diset';
+        badgeWhisper.className = 'badge warn';
+        el('geminiStatusHint').textContent =
+          'Belum diset. Tempel GEMINI_API_KEY gratis dari Google AI Studio biar sinkronisasi lirik 100% otomatis.';
+      }
+
+      if (data.song) {
+        const bpmText = data.audioAnalysis ? data.audioAnalysis.bpm + ' BPM' : '-';
+        el('badgeStats').textContent =
+          data.song.durationSec.toFixed(1) + 's | ' + bpmText + ' | ' + (data.plan || []).length + ' scene';
+      }
+
+      // Audio info
+      if (data.audioFilename) {
+        el('audioName').textContent = data.audioFilename;
+        el('audioSub').textContent = 'Audio siap diproses';
+        const audioEl = el('audioPreview');
+        const nextSrc = '/media/audio?t=' + encodeURIComponent(data.audioFilename);
+        if (!audioEl.dataset.file || audioEl.dataset.file !== data.audioFilename) {
+          audioEl.dataset.file = data.audioFilename;
+          audioEl.src = nextSrc;
+        }
+      } else {
+        el('audioName').textContent = 'Belum ada audio';
+        el('audioSub').textContent = 'Pilih file .mp3 / .wav';
+      }
+
+      // Cover preview
+      if (data.coverUrl) {
+        el('coverPreview').src = data.coverUrl;
+      }
+
+      // Form inputs (only populate if not actively focused)
+      const ov = data.overrides || {};
+      const currentStyle = ov.videoStyle === 'multiScene' ? 'multiScene' : 'codeFlow';
+      if (document.activeElement !== el('inpVideoStyle')) {
+        el('inpVideoStyle').value = currentStyle;
+      }
+      if (document.activeElement !== el('inpCodeLang')) {
+        el('inpCodeLang').value = ov.codeLang || 'ts';
+      }
+      el('codeLangWrap').style.display = currentStyle === 'codeFlow' ? 'block' : 'none';
+      el('cardScenes').style.display = currentStyle === 'multiScene' ? 'block' : 'none';
+
+      if (document.activeElement !== el('inpTitle')) {
+        el('inpTitle').value = ov.title || (data.song ? data.song.title : '') || '';
+      }
+      if (document.activeElement !== el('inpArtist')) {
+        el('inpArtist').value = ov.artist || (data.song ? data.song.artist : '') || '';
+      }
+      if (document.activeElement !== el('inpLang')) {
+        el('inpLang').value = ov.language || 'id';
+      }
+      if (document.activeElement !== el('inpClipStart')) {
+        el('inpClipStart').value = typeof ov.clipStartSec === 'number' ? ov.clipStartSec : 0;
+      }
+      if (document.activeElement !== el('inpLyrics')) {
+        el('inpLyrics').value = (data.uploadedLyrics && data.uploadedLyrics.text) ? data.uploadedLyrics.text : '';
+      }
+      refreshLrcSyncDropdown();
+
+      // Lyrics editor draft
+      state.lyricsDraft = (data.lyrics || []).map((l) => ({
+        id: l.id,
+        start: Number(l.start) || 0,
+        end: Number(l.end) || 0,
+        text: l.text || '',
+        code: (l.codeLine && l.codeLine.code) ? l.codeLine.code : '',
+        indent: (l.codeLine && typeof l.codeLine.indent === 'number') ? l.codeLine.indent : 1,
+        errorHint: (l.codeLine && l.codeLine.errorHint) ? l.codeLine.errorHint : '',
+        autocomplete: (l.codeLine && Array.isArray(l.codeLine.autocomplete)) ? l.codeLine.autocomplete : [],
+      }));
+      renderLyricsTable();
+
+      // Scene list
+      state.droppedScenes = new Set(ov.dropScenes || []);
+      renderSceneList(data.sceneLibrary || [], data.plan || [], data.lyrics || []);
+
+      // Video player
+      renderVideo(data.video);
+
+      // Stills
+      renderStills(data.stills || []);
+
+      // Job status
+      renderJob(data.job);
+    }
+
+    function renderLyricsTable() {
+      const tbody = el('lyricsBody');
+      tbody.innerHTML = '';
+      if (state.lyricsDraft.length === 0) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td colspan="5" style="color:#94a3b8;padding:12px;">Belum ada lirik hasil ML. Klik "1-Klik Proses &amp; Render MP4" atau "Proses ML Saja".</td>';
+        tbody.appendChild(tr);
+        return;
+      }
+
+      state.lyricsDraft.forEach((item, idx) => {
+        const tr = document.createElement('tr');
+
+        const tdStart = document.createElement('td');
+        const inpStart = document.createElement('input');
+        inpStart.type = 'number';
+        inpStart.step = '0.05';
+        inpStart.min = '0';
+        inpStart.value = item.start;
+        inpStart.addEventListener('change', (e) => {
+          state.lyricsDraft[idx].start = parseFloat(e.target.value) || 0;
+        });
+        tdStart.appendChild(inpStart);
+
+        const tdEnd = document.createElement('td');
+        const inpEnd = document.createElement('input');
+        inpEnd.type = 'number';
+        inpEnd.step = '0.05';
+        inpEnd.min = '0';
+        inpEnd.value = item.end;
+        inpEnd.addEventListener('change', (e) => {
+          state.lyricsDraft[idx].end = parseFloat(e.target.value) || 0;
+        });
+        tdEnd.appendChild(inpEnd);
+
+        const tdText = document.createElement('td');
+        const inpText = document.createElement('input');
+        inpText.type = 'text';
+        inpText.value = item.text;
+        inpText.addEventListener('input', (e) => {
+          state.lyricsDraft[idx].text = e.target.value;
+        });
+        tdText.appendChild(inpText);
+
+        const tdCode = document.createElement('td');
+        const inpCode = document.createElement('input');
+        inpCode.type = 'text';
+        inpCode.style.fontFamily = 'Consolas, Monaco, monospace';
+        inpCode.placeholder = 'otomatis...';
+        inpCode.value = item.code || '';
+        inpCode.addEventListener('input', (e) => {
+          state.lyricsDraft[idx].code = e.target.value;
+        });
+        tdCode.appendChild(inpCode);
+
+        const tdAct = document.createElement('td');
+        tdAct.className = 'col-act';
+        const btnDel = document.createElement('button');
+        btnDel.type = 'button';
+        btnDel.className = 'btn btn-sm';
+        btnDel.textContent = '×';
+        btnDel.title = 'Hapus baris';
+        btnDel.addEventListener('click', () => {
+          state.lyricsDraft.splice(idx, 1);
+          renderLyricsTable();
+        });
+        tdAct.appendChild(btnDel);
+
+        tr.appendChild(tdStart);
+        tr.appendChild(tdEnd);
+        tr.appendChild(tdText);
+        tr.appendChild(tdCode);
+        tr.appendChild(tdAct);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderSceneList(library, plan, lyrics) {
+      const container = el('sceneList');
+      container.innerHTML = '';
+      const planMap = {};
+      plan.forEach((p) => {
+        planMap[p.sceneId] = p;
+      });
+
+      library.forEach((sc) => {
+        const row = document.createElement('div');
+        row.className = 'scene-row';
+
+        const left = document.createElement('div');
+        left.className = 'scene-row-left';
+
+        const chk = document.createElement('input');
+        chk.type = 'checkbox';
+        chk.checked = !state.droppedScenes.has(sc.id);
+        chk.addEventListener('change', (e) => {
+          if (e.target.checked) state.droppedScenes.delete(sc.id);
+          else state.droppedScenes.add(sc.id);
+        });
+
+        const textWrap = document.createElement('div');
+        const title = document.createElement('div');
+        title.className = 'scene-row-title';
+        title.textContent = sc.label + ' (' + sc.id + ')';
+
+        const p = planMap[sc.id];
+        const meta = document.createElement('div');
+        meta.className = 'scene-row-meta';
+        if (p) {
+          const lyricTexts = (p.lyricIndexes || [])
+            .map((i) => (lyrics[i] ? lyrics[i].text : ''))
+            .filter(Boolean);
+          const snippet = lyricTexts.length > 0 ? ' | "' + lyricTexts.join(' / ') + '"' : '';
+          meta.textContent = p.startSec.toFixed(2) + 's - ' + p.endSec.toFixed(2) + 's' + snippet;
+        } else {
+          meta.textContent = 'Nonaktif';
+        }
+
+        textWrap.appendChild(title);
+        textWrap.appendChild(meta);
+        left.appendChild(chk);
+        left.appendChild(textWrap);
+        row.appendChild(left);
+        container.appendChild(row);
+      });
+    }
+
+    function renderVideo(video) {
+      const shell = el('videoShell');
+      const dlBtn = el('btnDownloadVideo');
+      const meta = el('videoMeta');
+
+      if (video && video.exists && video.url) {
+        dlBtn.style.display = 'inline-flex';
+        if (shell.dataset.url !== video.url) {
+          shell.dataset.url = video.url;
+          shell.innerHTML = '';
+          const v = document.createElement('video');
+          v.controls = true;
+          v.playsInline = true;
+          v.src = video.url;
+          shell.appendChild(v);
+        }
+        meta.innerHTML =
+          '<span class="badge ok">Ukuran: ' + formatBytes(video.sizeBytes) + '</span>' +
+          '<span class="badge">1080x1920 H.264</span>';
+      } else {
+        dlBtn.style.display = 'none';
+        meta.innerHTML = '';
+      }
+    }
+
+    function renderStills(stills) {
+      const grid = el('stillsGrid');
+      const empty = el('stillsEmpty');
+      el('stillsCount').textContent = stills.length + ' scene';
+      grid.innerHTML = '';
+
+      if (stills.length === 0) {
+        empty.style.display = 'block';
+        return;
+      }
+      empty.style.display = 'none';
+
+      stills.forEach((s) => {
+        const card = document.createElement('div');
+        card.className = 'still-item';
+        const img = document.createElement('img');
+        img.src = s.url;
+        img.alt = s.name;
+        const cap = document.createElement('span');
+        cap.textContent = s.name.replace(/\.png$/i, '');
+        card.appendChild(img);
+        card.appendChild(cap);
+        card.addEventListener('click', () => {
+          el('imgModalTarget').src = s.url;
+          el('imgModal').classList.add('open');
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    function renderJob(job) {
+      if (!job) return;
+      el('jobMessage').textContent = job.message || 'Siap.';
+      const bar = el('jobProgress');
+      bar.style.width = Math.max(0, Math.min(100, job.progress || 0)) + '%';
+      bar.className = 'progress-fill' + (job.status === 'done' ? ' done' : job.status === 'error' ? ' error' : '');
+
+      const cons = el('jobConsole');
+      cons.textContent = (job.logs && job.logs.length > 0) ? job.logs.join('\n') : 'Belum ada aktivitas.';
+      cons.scrollTop = cons.scrollHeight;
+
+      const isRunning = job.status === 'running';
+      setButtonsDisabled(isRunning);
+      el('btnCancelJob').style.display = isRunning ? 'inline-flex' : 'none';
+
+      if (state.wasRunning && !isRunning) {
+        state.wasRunning = false;
+        fetchState().catch(() => {});
+        showToast(job.status === 'done' ? 'Proses selesai!' : 'Proses gagal, cek log.');
+      } else if (isRunning) {
+        state.wasRunning = true;
+      }
+    }
+
+    async function pollJob() {
+      try {
+        const res = await fetch('/api/job');
+        if (!res.ok) return;
+        const job = await res.json();
+        renderJob(job);
+      } catch {
+        // ignore transient poll error
+      }
+    }
+
+    async function uploadBinary(kind, file) {
+      const url = '/api/upload-file?kind=' + encodeURIComponent(kind) + '&name=' + encodeURIComponent(file.name);
+      const res = await fetch(url, { method: 'POST', body: file });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Upload gagal');
+      return json;
+    }
+
+    async function saveConfig() {
+      const payload = {
+        title: el('inpTitle').value,
+        artist: el('inpArtist').value,
+        language: el('inpLang').value,
+        videoStyle: el('inpVideoStyle').value,
+        codeLang: el('inpCodeLang').value,
+        clipStartSec: parseFloat(el('inpClipStart').value) || 0,
+        lyricsText: el('inpLyrics').value,
+        dropScenes: Array.from(state.droppedScenes),
+      };
+      const res = await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Gagal menyimpan konfigurasi');
+      return json;
+    }
+
+    async function runAutoGenerate() {
+      try {
+        await saveConfig();
+        const res = await fetch('/api/auto-generate', { method: 'POST' });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Gagal memulai Auto Generate');
+        state.wasRunning = true;
+        renderJob(json.job);
+        showToast('1-Klik Auto Generate dimulai (ML + Render MP4)...');
+      } catch (err) {
+        showToast('Error: ' + err.message);
+      }
+    }
+
+    el('inpVideoStyle').addEventListener('change', () => {
+      const s = el('inpVideoStyle').value;
+      el('codeLangWrap').style.display = s === 'codeFlow' ? 'block' : 'none';
+      el('cardScenes').style.display = s === 'multiScene' ? 'block' : 'none';
+    });
+
+    el('btnAutoGenerate').addEventListener('click', runAutoGenerate);
+    el('btnAutoGenerateCard').addEventListener('click', runAutoGenerate);
+
+    // Event bindings
+    el('btnPickAudio').addEventListener('click', () => el('inputAudio').click());
+    el('btnPickCover').addEventListener('click', () => el('inputCover').click());
+
+    el('inputAudio').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        showToast('Mengunggah audio...');
+        await uploadBinary('audio', file);
+        showToast('Audio terunggah: ' + file.name);
+        await fetchState();
+      } catch (err) {
+        showToast('Error: ' + err.message);
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    el('inputCover').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        showToast('Mengunggah cover album...');
+        await uploadBinary('cover', file);
+        showToast('Cover album terunggah!');
+        await fetchState();
+      } catch (err) {
+        showToast('Error: ' + err.message);
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    function parseLrcLinesForPicker(rawText) {
+      const out = [];
+      const re = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+      String(rawText || '').split(/\r?\n/).forEach((line) => {
+        const trimmed = line.trim();
+        if (!trimmed) return;
+        re.lastIndex = 0;
+        const m = re.exec(trimmed);
+        if (!m) return;
+        const sec =
+          Number(m[1]) * 60 +
+          Number(m[2]) +
+          (m[3] ? Number(m[3]) / Math.pow(10, m[3].length) : 0);
+        const text = trimmed.replace(re, '').trim();
+        if (!text) return;
+        out.push({ sec, label: '[' + m[1].padStart(2, '0') + ':' + m[2] + '] ' + text });
+      });
+      return out;
+    }
+
+    function refreshLrcSyncDropdown() {
+      const parsed = parseLrcLinesForPicker(el('inpLyrics').value);
+      const box = el('lrcSyncBox');
+      const sel = el('selLrcLine');
+      if (parsed.length === 0) {
+        box.style.display = 'none';
+        return;
+      }
+      box.style.display = 'block';
+      const prevVal = sel.value;
+      sel.innerHTML = '';
+      parsed.forEach((item) => {
+        const opt = document.createElement('option');
+        opt.value = String(item.sec.toFixed(2));
+        opt.textContent = item.label;
+        sel.appendChild(opt);
+      });
+      if (prevVal) sel.value = prevVal;
+    }
+
+    el('inpLyrics').addEventListener('input', refreshLrcSyncDropdown);
+
+    el('audioPreview').addEventListener('timeupdate', () => {
+      const t = el('audioPreview').currentTime || 0;
+      el('audioPosBadge').textContent = 'Audio: ' + t.toFixed(2) + 's';
+    });
+
+    el('btnSyncLrcPos').addEventListener('click', () => {
+      const lrcSec = parseFloat(el('selLrcLine').value);
+      const audioSec = el('audioPreview').currentTime || 0;
+      if (!Number.isFinite(lrcSec)) return;
+      const offset = Math.max(0, Number((lrcSec - audioSec).toFixed(2)));
+      el('inpClipStart').value = offset;
+      showToast('Offset LRC diset ke ' + offset + 's — klik Simpan & Proses ML!');
+    });
+
+    el('btnSaveGeminiKey').addEventListener('click', async () => {
+      const apiKey = el('inpGeminiKey').value.trim();
+      try {
+        const res = await fetch('/api/gemini-key', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ apiKey }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Gagal menyimpan API key');
+        el('inpGeminiKey').value = '';
+        showToast(json.configured ? 'Gemini API Key tersimpan di .env!' : 'Gemini API Key dihapus.');
+        await fetchState();
+      } catch (err) {
+        showToast('Error: ' + err.message);
+      }
+    });
+
+    el('btnFetchLyrics').addEventListener('click', async () => {
+      const title = el('inpTitle').value.trim();
+      const artist = el('inpArtist').value.trim();
+      if (!title && !artist) {
+        showToast('Isi Judul Lagu atau Nama Artis dulu.');
+        return;
+      }
+      const btn = el('btnFetchLyrics');
+      btn.disabled = true;
+      btn.textContent = 'Mencari...';
+      try {
+        const url =
+          '/api/fetch-lyrics?title=' +
+          encodeURIComponent(title) +
+          '&artist=' +
+          encodeURIComponent(artist);
+        const res = await fetch(url);
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Lirik tidak ditemukan');
+        const chosen = json.syncedLyrics || json.plainLyrics || '';
+        if (!chosen) throw new Error('Data lirik kosong');
+        el('inpLyrics').value = chosen;
+        refreshLrcSyncDropdown();
+        showToast(
+          (json.syncedLyrics ? 'Lirik LRC tersinkron' : 'Lirik teks') +
+            ' ditemukan: ' +
+            json.trackName +
+            ' - ' +
+            json.artistName
+        );
+      } catch (err) {
+        showToast('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Cari Lirik Otomatis';
+      }
+    });
+
+    el('btnSaveAndPrepare').addEventListener('click', async () => {
+      try {
+        await saveConfig();
+        const res = await fetch('/api/prepare', { method: 'POST' });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Gagal memulai ML prepare');
+        state.wasRunning = true;
+        renderJob(json.job);
+        showToast('Pipeline ML berjalan...');
+      } catch (err) {
+        showToast('Error: ' + err.message);
+      }
+    });
+
+    el('btnAddLyric').addEventListener('click', () => {
+      const lastEnd = state.lyricsDraft.length > 0 ? state.lyricsDraft[state.lyricsDraft.length - 1].end : 0;
+      state.lyricsDraft.push({
+        id: 'p-' + state.lyricsDraft.length,
+        start: Number(lastEnd.toFixed(2)),
+        end: Number((lastEnd + 2.0).toFixed(2)),
+        text: '',
+      });
+      renderLyricsTable();
+    });
+
+    el('btnSaveLyrics').addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/lyrics', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lyrics: state.lyricsDraft }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Gagal menyimpan lirik');
+        state.wasRunning = true;
+        showToast('Lirik disimpan, menyusun ulang timeline...');
+      } catch (err) {
+        showToast('Error: ' + err.message);
+      }
+    });
+
+    el('btnApplyScenes').addEventListener('click', async () => {
+      try {
+        await saveConfig();
+        const res = await fetch('/api/replan', { method: 'POST' });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Gagal re-plan scene');
+        state.wasRunning = true;
+        renderJob(json.job);
+        showToast('Menyusun ulang scene...');
+      } catch (err) {
+        showToast('Error: ' + err.message);
+      }
+    });
+
+    el('btnRenderStills').addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/stills', { method: 'POST' });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Gagal membuat preview scene');
+        state.wasRunning = true;
+        renderJob(json.job);
+        showToast('Merender preview 11 scene...');
+      } catch (err) {
+        showToast('Error: ' + err.message);
+      }
+    });
+
+    el('btnRenderVideo').addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/render', { method: 'POST' });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Gagal render video');
+        state.wasRunning = true;
+        renderJob(json.job);
+        showToast('Rendering video MP4 dimulai...');
+      } catch (err) {
+        showToast('Error: ' + err.message);
+      }
+    });
+
+    el('btnCancelJob').addEventListener('click', async () => {
+      await fetch('/api/cancel', { method: 'POST' });
+      await pollJob();
+      showToast('Proses dibatalkan.');
+    });
+
+    el('btnRemotionStudio').addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/open-remotion-studio', { method: 'POST' });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Gagal membuka Remotion Studio');
+        showToast('Remotion Studio dijalankan di ' + json.url);
+        window.open(json.url, '_blank');
+      } catch (err) {
+        showToast('Error: ' + err.message);
+      }
+    });
+
+    el('imgModal').addEventListener('click', () => {
+      el('imgModal').classList.remove('open');
+    });
+
+    // Init
+    fetchState().catch((err) => showToast('Gagal memuat: ' + err.message));
+    state.polling = setInterval(pollJob, 1000);
+  </script>
+</body>
+</html>

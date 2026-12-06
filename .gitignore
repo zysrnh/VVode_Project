@@ -1,0 +1,12 @@
+node_modules/
+out/
+.tmp/
+whisper.cpp/
+public/audio/*.mp3
+public/audio/*.wav
+public/audio/*.m4a
+public/audio/*.flac
+public/img/cover.jpg
+src/generated/*.json
+.env
+.DS_Store
