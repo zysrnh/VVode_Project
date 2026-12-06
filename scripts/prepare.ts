@@ -68,8 +68,12 @@ function findFirstAudioFile(): string | null {
   const files = fs
     .readdirSync(AUDIO_DIR)
     .filter((f) => /\.(mp3|wav|m4a|ogg)$/i.test(f))
-    .sort((a, b) => a.localeCompare(b));
-  return files.length > 0 ? path.join(AUDIO_DIR, files[0]) : null;
+    .map((f) => {
+      const full = path.join(AUDIO_DIR, f);
+      return { full, mtimeMs: fs.statSync(full).mtimeMs };
+    })
+    .sort((a, b) => b.mtimeMs - a.mtimeMs);
+  return files.length > 0 ? files[0].full : null;
 }
 
 function readNonCommentLinesText(filePath: string): string {

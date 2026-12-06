@@ -885,7 +885,7 @@
 
       // Audio info
       if (data.audioFilename) {
-        el('audioName').textContent = data.audioFilename;
+        el('audioName').textContent = data.audioFilename.replace(/^\d{10,}-/, '');
         el('audioSub').textContent = 'Audio siap diproses';
         const audioEl = el('audioPreview');
         const nextSrc = '/media/audio?t=' + encodeURIComponent(data.audioFilename);
@@ -1236,10 +1236,22 @@
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       try {
-        showToast('Mengunggah audio...');
-        await uploadBinary('audio', file);
-        showToast('Audio terunggah: ' + file.name);
+        // Release active audio stream handle before uploading new song on Windows
+        const audioEl = el('audioPreview');
+        audioEl.pause();
+        audioEl.removeAttribute('src');
+        audioEl.dataset.file = '';
+        audioEl.load();
+
+        showToast('Mengunggah lagu baru...');
+        const uploaded = await uploadBinary('audio', file);
+        el('inpTitle').value = uploaded.title || '';
+        el('inpArtist').value = uploaded.artist || '';
+        el('inpClipStart').value = 0;
+        el('inpLyrics').value = '';
+        refreshLrcSyncDropdown();
         await fetchState();
+        showToast('Lagu diganti: ' + (uploaded.displayName || file.name) + ' — siap Proses ML!');
       } catch (err) {
         showToast('Error: ' + err.message);
       } finally {

@@ -220,8 +220,9 @@ function findCurrentAudioFilename(): string | null {
   const files = fs
     .readdirSync(AUDIO_DIR)
     .filter((f) => /\.(mp3|wav|m4a|ogg)$/i.test(f))
-    .sort((a, b) => a.localeCompare(b));
-  return files[0] ?? null;
+    .map((f) => ({ name: f, mtimeMs: fs.statSync(path.join(AUDIO_DIR, f)).mtimeMs }))
+    .sort((a, b) => b.mtimeMs - a.mtimeMs);
+  return files[0]?.name ?? null;
 }
 
 function getCheckStills(): Array<{ name: string; url: string; mtimeMs: number }> {
@@ -559,15 +560,76 @@ const server = http.createServer(async (req, res) => {
           return;
         }
         fs.mkdirSync(AUDIO_DIR, { recursive: true });
-        // Remove previous audio files so prepare.ts picks this uploaded file
-        for (const f of fs.readdirSync(AUDIO_DIR)) {
-          if (/\.(mp3|wav|m4a|ogg)$/i.test(f)) {
-            fs.unlinkSync(path.join(AUDIO_DIR, f));
-          }
-        }
-        const safeName = rawName.replace(/[^a-zA-Z0-9._\- ]/g, '_');
+
+        // Save with unique timestamp prefix so Windows <audio> file locks NEVER cause EPERM
+        const cleanBase = path
+          .basename(rawName, ext)
+          .replace(/[^a-zA-Z0-9._\- ]/g, '_')
+          .trim() || 'song';
+        const safeName = `${Date.now()}-${cleanBase}${ext}`;
         const target = path.join(AUDIO_DIR, safeName);
         fs.writeFileSync(target, buf);
+
+        // Best-effort cleanup of older audio files (ignore EPERM if browser still streams old track)
+        for (const f of fs.readdirSync(AUDIO_DIR)) {
+          if (f === safeName) continue;
+          if (/\.(mp3|wav|m4a|ogg)$/i.test(f)) {
+            try {
+              fs.unlinkSync(path.join(AUDIO_DIR, f));
+            } catch {
+              // Locked by browser on Windows; newest mtimeMs always wins anyway
+            }
+          }
+        }
+
+        // Clear previous song's lyrics files so old lyrics never leak into the new song
+        const oldLrc = path.join(AUDIO_DIR, 'lyrics.lrc');
+        const oldTxt = path.join(AUDIO_DIR, 'lyrics.txt');
+        if (fs.existsSync(oldLrc)) {
+          try {
+            fs.unlinkSync(oldLrc);
+          } catch {
+            // ignore
+          }
+        }
+        try {
+          fs.writeFileSync(oldTxt, '# Kosong — siap untuk lagu baru\n', 'utf-8');
+        } catch {
+          // ignore
+        }
+
+        // Extract ID3 title/artist (or clean filename) and reset overrides for the new track
+        let detectedTitle = '';
+        let detectedArtist = '';
+        try {
+          const { parseBuffer } = await import('music-metadata');
+          const meta = await parseBuffer(buf);
+          detectedTitle = meta.common.title?.trim() || '';
+          detectedArtist = meta.common.artist?.trim() || '';
+        } catch {
+          // fallback to filename
+        }
+
+        if (!detectedTitle) {
+          const humanName = path
+            .basename(rawName, ext)
+            .replace(/[_]+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+          const dashParts = humanName.split(/\s+-\s+/);
+          if (dashParts.length >= 2) {
+            detectedArtist = detectedArtist || dashParts[0].trim();
+            detectedTitle = dashParts.slice(1).join(' - ').trim();
+          } else {
+            detectedTitle = humanName || 'Untitled';
+          }
+        }
+
+        const overrides = readJsonSafe<SongOverrides>(OVERRIDES_PATH, {});
+        overrides.title = detectedTitle || null;
+        overrides.artist = detectedArtist || null;
+        overrides.clipStartSec = 0;
+        writeJsonSafe(OVERRIDES_PATH, overrides);
 
         // Clear stale Whisper / WAV cache for the new track
         for (const tmpName of ['whisper-words.json', 'audio-16k.wav', 'audio-vocal-16k.wav']) {
@@ -581,7 +643,14 @@ const server = http.createServer(async (req, res) => {
           }
         }
 
-        sendJson(res, 200, { ok: true, filename: safeName, sizeBytes: buf.length });
+        sendJson(res, 200, {
+          ok: true,
+          filename: safeName,
+          displayName: rawName,
+          title: detectedTitle,
+          artist: detectedArtist,
+          sizeBytes: buf.length,
+        });
         return;
       }
 

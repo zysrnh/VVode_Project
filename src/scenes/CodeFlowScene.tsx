@@ -21,6 +21,19 @@ interface SyntaxToken {
   isKeyword?: boolean;
 }
 
+interface CameraShotPreset {
+  rotY: number;
+  rotX: number;
+  rotZ: number;
+}
+
+const SHOT_PRESETS: CameraShotPreset[] = [
+  { rotY: -11.5, rotX: 9.2, rotZ: -2.8 },
+  { rotY: 8.5, rotX: 6.8, rotZ: 2.1 },
+  { rotY: -7.5, rotX: 10.4, rotZ: -1.9 },
+  { rotY: 11.2, rotX: 7.8, rotZ: 2.6 },
+];
+
 const KEYWORDS = new Set([
   'async',
   'function',
@@ -48,6 +61,15 @@ const KEYWORDS = new Set([
   'Error',
   'Exception',
 ]);
+
+// Deterministic virtual editor metrics (JetBrains Mono 46px)
+const FONT_SIZE = 46;
+const CHAR_W = 27.6;
+const EDITOR_PAD_LEFT = 80;
+const GUTTER_W = 86;
+const INDENT_STEP = 40;
+const ROW_STEP = 148;
+const EDITOR_TOP_OFFSET = 260;
 
 function slugCamel(title: string): string {
   const words = title
@@ -139,7 +161,6 @@ function getLangChrome(codeLang: CodeLanguage, title: string, artist: string): {
       fnLabel: `fn ${camel}`,
     };
   }
-  // Default: JavaScript (.js)
   return {
     fileName: `${camel}.js`,
     neighborTab: 'memories.js',
@@ -159,7 +180,7 @@ function tokenizeCode(code: string): SyntaxToken[] {
       {
         text: code,
         color: '#f472b6',
-        glow: '0 0 22px rgba(244,114,182,0.55)',
+        glow: '0 0 26px rgba(244,114,182,0.65), 0 0 8px rgba(244,114,182,0.45)',
         italic: true,
       },
     ];
@@ -189,26 +210,26 @@ function tokenizeCode(code: string): SyntaxToken[] {
       tokens.push({
         text: piece,
         color: '#ffe082',
-        glow: '0 0 26px rgba(255, 214, 102, 0.55), 0 0 6px rgba(255, 232, 160, 0.4)',
+        glow: '0 0 30px rgba(255, 214, 102, 0.65), 0 0 10px rgba(255, 236, 170, 0.45)',
         isString: true,
       });
     } else if (piece.startsWith('<')) {
       tokens.push({
         text: piece,
         color: '#38bdf8',
-        glow: '0 0 18px rgba(56,189,248,0.48)',
+        glow: '0 0 22px rgba(56,189,248,0.55)',
       });
     } else if (piece.startsWith('$')) {
       tokens.push({
         text: piece,
         color: '#ff5c7c',
-        glow: '0 0 18px rgba(255,92,124,0.45)',
+        glow: '0 0 22px rgba(255,92,124,0.52)',
       });
     } else if (KEYWORDS.has(piece)) {
       tokens.push({
         text: piece,
         color: '#c77dff',
-        glow: '0 0 22px rgba(199,125,255,0.52)',
+        glow: '0 0 26px rgba(199,125,255,0.6)',
         isKeyword: true,
       });
     } else if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(piece)) {
@@ -217,20 +238,20 @@ function tokenizeCode(code: string): SyntaxToken[] {
         tokens.push({
           text: piece,
           color: '#60a5fa',
-          glow: '0 0 20px rgba(96,165,250,0.5)',
+          glow: '0 0 24px rgba(96,165,250,0.58)',
         });
       } else {
         tokens.push({
           text: piece,
           color: '#ff5c7c',
-          glow: '0 0 18px rgba(255,92,124,0.42)',
+          glow: '0 0 22px rgba(255,92,124,0.5)',
         });
       }
     } else if (piece === '{' || piece === '}') {
       tokens.push({
         text: piece,
         color: '#c77dff',
-        glow: '0 0 14px rgba(199,125,255,0.35)',
+        glow: '0 0 18px rgba(199,125,255,0.45)',
       });
     } else {
       tokens.push({ text: piece, color: '#7e90b8' });
@@ -275,7 +296,7 @@ function renderSlicedTokens(
           textDecorationLine: showSquiggle ? 'underline' : 'none',
           textDecorationStyle: showSquiggle ? 'wavy' : 'solid',
           textDecorationColor: showSquiggle ? '#ef4444' : 'transparent',
-          textUnderlineOffset: showSquiggle ? '9px' : undefined,
+          textUnderlineOffset: showSquiggle ? '10px' : undefined,
         }}
       >
         {slice}
@@ -310,37 +331,42 @@ function getLineCodeText(line: LyricLine, codeLang: CodeLanguage): {
   return { code: `const rasa = "${safe}";`, indent: 1 };
 }
 
-/**
- * Compute organic typing progress (0..1) that follows vocal word pacing smoothly
- * instead of robotic constant-speed typing.
- */
 function computeOrganicTypeProgress(line: LyricLine, timeSec: number): number {
   const lineDur = Math.max(0.45, line.end - line.start);
   const typingDur = Math.max(0.35, lineDur * 0.86);
   const elapsed = timeSec - line.start;
   if (elapsed <= 0) return 0;
   if (elapsed >= typingDur) return 1;
-
-  // Smooth ease-out-in-out curve + subtle keystroke cadence feel
   const raw = elapsed / typingDur;
-  const eased = Easing.bezier(0.22, 0.72, 0.36, 1.0)(raw);
+  const eased = Easing.bezier(0.2, 0.72, 0.34, 1.0)(raw);
   return Math.max(0, Math.min(1, eased));
 }
 
-/**
- * Extract trailing auto-close suffix (e.g. `");` or `";`) while cursor is typing inside quotes.
- */
 function getAutoCloseGhost(fullCode: string, revealedChars: number): string {
   if (revealedChars >= fullCode.length) return '';
   const visible = fullCode.slice(0, revealedChars);
   const rest = fullCode.slice(revealedChars);
-  // Count unescaped double quotes typed so far; if odd, user is inside string literal
   const quoteCount = (visible.match(/"/g) || []).length;
   if (quoteCount % 2 === 1) {
     const closeMatch = rest.match(/"[)\s;{]*$/);
     if (closeMatch) return closeMatch[0];
   }
   return '';
+}
+
+function getTargetZoomForEntry(meta: {
+  code: string;
+  errorHint?: string;
+  autocomplete?: string[];
+}, isVocalise: boolean): number {
+  const trimmed = meta.code.trimStart();
+  if (isVocalise || trimmed.startsWith('//') || trimmed.startsWith('#')) {
+    return 1.44; // Breathing pull-back on comments
+  }
+  if (meta.errorHint || (meta.autocomplete && meta.autocomplete.length >= 2)) {
+    return 1.78; // Intimate macro close-up on emotional/highlight lines
+  }
+  return 1.64; // Standard macro close-up
 }
 
 export const CodeFlowScene: React.FC = () => {
@@ -361,7 +387,7 @@ export const CodeFlowScene: React.FC = () => {
     lyrics.length > 0 ? lyrics[lyrics.length - 1].end : Math.max(2, song.durationSec - 1);
 
   // Header types smoothly right at the beginning
-  const headerTypeEndSec = Math.max(0.8, Math.min(1.6, firstLyricStart * 0.75 + 0.6));
+  const headerTypeEndSec = Math.max(0.85, Math.min(1.8, firstLyricStart * 0.75 + 0.5));
   const headerProgress = interpolate(timeSec, [0.1, headerTypeEndSec], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
@@ -377,77 +403,82 @@ export const CodeFlowScene: React.FC = () => {
     }
   }
 
-  // Compute active line's typing progress (0..1) to drive smooth follow-cursor camera pan!
-  let activeTypeProgress = headerProgress;
-  if (activeIdx >= 0 && lyrics[activeIdx]) {
-    activeTypeProgress = computeOrganicTypeProgress(lyrics[activeIdx], timeSec);
-  }
+  // Compute live caret X & target focal point for every row so the macro camera glides smoothly!
+  const headerCaretX =
+    EDITOR_PAD_LEFT + GUTTER_W + headerRevealed * CHAR_W;
+  const headerFocusX = Math.max(360, headerCaretX - 110);
+  const headerFocusY = EDITOR_TOP_OFFSET + 1 * ROW_STEP + ROW_STEP / 2;
 
-  // Smooth spring vertical scroll tracking across rows (row 0 = comment, row 1 = header, row 2.. = lyrics)
-  const ROW_STEP = 166;
-  let smoothRow = 1; // starts focused on header row 1
-  for (let i = 0; i < lyrics.length; i++) {
-    const startFrame = Math.max(0, Math.round((lyrics[i].start - 0.16) * fps));
-    const stepSpring = spring({
-      frame: Math.max(0, frame - startFrame),
-      fps,
-      config: { damping: 22, stiffness: 78, mass: 1.15 },
-    });
-    smoothRow += stepSpring;
-  }
-
-  // Center the active line right in the cinematic sweet-spot (y ~ 960 on 1920 height)
-  const scrollOffsetY = 960 - smoothRow * ROW_STEP;
-
-  // PURE CINEMATIC CAMERA RIG (NO beat thumping/shake — velvety smooth Steadicam glide!)
-  // 1. Gentle follow-cursor horizontal glide (+42px -> -46px as cursor moves right)
-  const cursorPanX = interpolate(activeTypeProgress, [0, 1], [42, -46], {
+  // Build progressive spring-interpolated camera state (focusX, focusY, zoom, rotX, rotY, rotZ)
+  let focusX = headerFocusX;
+  let focusY = headerFocusY;
+  let camZoom = interpolate(timeSec, [0, headerTypeEndSec], [1.34, 1.56], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
+    easing: Easing.out(Easing.cubic),
   });
+  let camRotX = SHOT_PRESETS[0].rotX;
+  let camRotY = SHOT_PRESETS[0].rotY;
+  let camRotZ = SHOT_PRESETS[0].rotZ;
 
-  // 2. Slow cinematic zoom progression across song + soft breath on each new line
-  const songProgress = Math.min(1, Math.max(0, timeSec / Math.max(1, song.durationSec)));
-  const baseCinemaZoom = interpolate(songProgress, [0, 0.5, 1], [1.06, 1.13, 1.09], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
+  // Track subtle diagonal cinema whip-blur right as camera glides to a new line
+  let whipBlurPx = 0;
 
-  let lineBreath = 0;
-  if (activeIdx >= 0 && lyrics[activeIdx]) {
-    const lineStartFrame = Math.max(0, Math.round((lyrics[activeIdx].start - 0.14) * fps));
-    const dt = Math.max(0, frame - lineStartFrame);
-    const punchIn = spring({
+  for (let i = 0; i < codeEntries.length; i++) {
+    const { line, meta } = codeEntries[i];
+    const startFrame = Math.max(0, Math.round((line.start - 0.16) * fps));
+    if (frame < startFrame) break;
+
+    const dt = frame - startFrame;
+    const glide = spring({
       frame: dt,
       fps,
-      config: { damping: 20, stiffness: 85, mass: 1.1 },
+      config: { damping: 18, stiffness: 86, mass: 1.05 },
     });
-    const settleOut = interpolate(dt, [0, 18, 70], [0, 1, 0], {
-      extrapolateLeft: 'clamp',
-      extrapolateRight: 'clamp',
-    });
-    lineBreath = punchIn * settleOut * 0.032;
-  }
-  const camScale = baseCinemaZoom + lineBreath;
 
-  // 3. Real angled OLED monitor 3D perspective + ultra-slow organic handheld float
-  const floatX = Math.sin(timeSec * 0.52) * 11 + Math.cos(timeSec * 0.31) * 6;
-  const floatY = Math.cos(timeSec * 0.44) * 9 + Math.sin(timeSec * 0.27) * 5;
-  const camRotateX = 7.2 + Math.sin(timeSec * 0.29) * 1.4;
-  const camRotateY =
-    -7.5 +
-    interpolate(activeTypeProgress, [0, 1], [-2.5, 3.8], {
-      extrapolateLeft: 'clamp',
-      extrapolateRight: 'clamp',
-    }) +
-    Math.sin(timeSec * 0.23) * 1.6;
-  const camRotateZ = -1.9 + Math.cos(timeSec * 0.21) * 0.9;
+    // Subtle 8-frame cinema shutter motion blur during fast diagonal jump to new line
+    if (dt >= 0 && dt <= 8) {
+      const peak = Math.sin((dt / 8) * Math.PI);
+      whipBlurPx = Math.max(whipBlurPx, peak * 2.1);
+    }
+
+    const rowIndex = i + 2;
+    const typeProg = computeOrganicTypeProgress(line, timeSec);
+    const revealed = Math.max(1, Math.ceil(typeProg * meta.code.length));
+    const indentPx = Math.min(2, meta.indent) * INDENT_STEP;
+    const liveCaretX = EDITOR_PAD_LEFT + GUTTER_W + indentPx + revealed * CHAR_W;
+
+    // Keep the currently typed word centered nicely slightly to the left of the glowing caret
+    const lineTargetX = Math.max(360, liveCaretX - 130);
+    const lineTargetY = EDITOR_TOP_OFFSET + rowIndex * ROW_STEP + ROW_STEP / 2;
+
+    const baseLineZoom = getTargetZoomForEntry(meta, line.isVocalise);
+    // Gentle slow push-in while typing across the line (+0.07 zoom)
+    const lineTargetZoom = baseLineZoom + typeProg * 0.07;
+
+    const preset = SHOT_PRESETS[(i + 1) % SHOT_PRESETS.length];
+
+    focusX = focusX + (lineTargetX - focusX) * glide;
+    focusY = focusY + (lineTargetY - focusY) * glide;
+    camZoom = camZoom + (lineTargetZoom - camZoom) * glide;
+    camRotX = camRotX + (preset.rotX - camRotX) * glide;
+    camRotY = camRotY + (preset.rotY - camRotY) * glide;
+    camRotZ = camRotZ + (preset.rotZ - camRotZ) * glide;
+  }
+
+  // Smooth virtual row index for optical Depth-of-Field blur calculation
+  const smoothRow = (focusY - EDITOR_TOP_OFFSET - ROW_STEP / 2) / ROW_STEP;
+
+  // Silky slow handheld Steadicam breathing (NO beat thump/shake!)
+  const floatX = Math.sin(timeSec * 0.62) * 10 + Math.cos(timeSec * 0.34) * 5;
+  const floatY = Math.cos(timeSec * 0.48) * 8 + Math.sin(timeSec * 0.29) * 4;
+  const driftRotY = Math.sin(timeSec * 0.38) * 1.4;
+  const driftRotZ = Math.cos(timeSec * 0.31) * 0.7;
 
   const caretBlink = Math.floor(frame / 15) % 2 === 0;
 
-  // Soft fade in (first 14 frames) and fade out (last 22 frames)
   const totalFrames = Math.max(1, Math.ceil(song.durationSec * fps));
-  const introFade = interpolate(frame, [0, 14], [0, 1], {
+  const introFade = interpolate(frame, [0, 12], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
@@ -464,68 +495,73 @@ export const CodeFlowScene: React.FC = () => {
       })
     : 0;
 
-  // Ambient monitor glow follows cursor gently
-  const glowShiftX = 50 + (activeTypeProgress - 0.5) * 26;
-
   return (
     <AbsoluteFill
       style={{
-        backgroundColor: '#030408',
+        backgroundColor: '#020307',
         fontFamily: FONT_MONO,
         overflow: 'hidden',
         opacity: introFade,
       }}
     >
-      {/* Subtle OLED Screen Light Spill behind active line */}
+      {/* Warm Cinema OLED Ambient Glow centered behind the active caret */}
       <div
         style={{
           position: 'absolute',
-          left: `${glowShiftX.toFixed(1)}%`,
+          left: '54%',
           top: '50%',
-          width: 1150,
-          height: 780,
+          width: 1100,
+          height: 820,
           transform: 'translate(-50%, -50%)',
           background:
-            'radial-gradient(ellipse at center, rgba(96, 165, 250, 0.11) 0%, rgba(199, 125, 255, 0.06) 42%, rgba(255, 92, 124, 0.03) 65%, transparent 80%)',
-          filter: 'blur(75px)',
+            'radial-gradient(ellipse at center, rgba(255, 224, 130, 0.09) 0%, rgba(96, 165, 250, 0.08) 38%, rgba(199, 125, 255, 0.05) 62%, transparent 80%)',
+          filter: 'blur(80px)',
           pointerEvents: 'none',
         }}
       />
 
-      {/* Unified 3D Cinema Monitor Camera Stage */}
+      {/* Macro 3D Cinema Camera Rig */}
       <AbsoluteFill
         style={{
-          perspective: 1200,
+          perspective: 1050,
           overflow: 'hidden',
+          filter: whipBlurPx > 0.25 ? `blur(${whipBlurPx.toFixed(1)}px)` : 'none',
         }}
       >
+        {/*
+          Exact Cinema Camera Matrix:
+          1. translate3d(540 - focusX, 960 - focusY, 0) puts live caret right on screen center (540, 960)
+          2. rotateX/Y/Z pivots around (540, 960) so 3D angle swings NEVER push active word off-screen
+          3. scale(camZoom) zooms macro-close (1.44x - 1.85x) straight into the glowing active word!
+        */}
         <div
           style={{
             position: 'absolute',
-            left: -60,
-            right: -60,
-            top: -80,
-            bottom: -80,
-            transform: `translate3d(${(cursorPanX + floatX).toFixed(1)}px, ${floatY.toFixed(
-              1
-            )}px, 0px) scale(${camScale.toFixed(4)}) rotateX(${camRotateX.toFixed(
+            left: 0,
+            top: 0,
+            width: 2400,
+            height: 3600,
+            transformOrigin: '540px 960px',
+            transform: `translate3d(${floatX.toFixed(1)}px, ${floatY.toFixed(1)}px, 0px) scale(${camZoom.toFixed(
+              4
+            )}) rotateX(${camRotX.toFixed(2)}deg) rotateY(${(camRotY + driftRotY).toFixed(
               2
-            )}deg) rotateY(${camRotateY.toFixed(2)}deg) rotateZ(${camRotateZ.toFixed(2)}deg)`,
-            transformOrigin: '50% 50%',
+            )}deg) rotateZ(${(camRotZ + driftRotZ).toFixed(2)}deg) translate3d(${(
+              540 - focusX
+            ).toFixed(1)}px, ${(960 - focusY).toFixed(1)}px, 0px)`,
           }}
         >
-          {/* Floating Top VS Code Tab Chrome (inside 3D monitor plane so it glides with the screen!) */}
+          {/* Virtual Desktop VS Code Tab Bar & Breadcrumb */}
           <div
             style={{
               position: 'absolute',
-              top: 170,
-              left: 72,
-              right: 72,
-              zIndex: 25,
+              top: 90,
+              left: EDITOR_PAD_LEFT,
+              width: 1680,
               borderBottom: '2px solid rgba(148, 163, 184, 0.14)',
-              backgroundColor: 'rgba(6, 8, 15, 0.88)',
+              backgroundColor: 'rgba(6, 8, 15, 0.92)',
               borderRadius: '10px 10px 0 0',
-              opacity: 0.86,
+              opacity: 0.88,
             }}
           >
             <div
@@ -534,8 +570,7 @@ export const CodeFlowScene: React.FC = () => {
                 alignItems: 'center',
                 gap: 8,
                 paddingLeft: 18,
-                paddingRight: 18,
-                height: 68,
+                height: 66,
               }}
             >
               <div
@@ -543,8 +578,8 @@ export const CodeFlowScene: React.FC = () => {
                   height: '100%',
                   backgroundColor: '#0c101d',
                   borderTop: `3px solid ${chrome.badgeColor}`,
-                  borderLeft: '1px solid rgba(148,163,184,0.14)',
-                  borderRight: '1px solid rgba(148,163,184,0.14)',
+                  borderLeft: '1px solid rgba(148,163,184,0.16)',
+                  borderRight: '1px solid rgba(148,163,184,0.16)',
                   paddingLeft: 22,
                   paddingRight: 24,
                   display: 'flex',
@@ -558,12 +593,11 @@ export const CodeFlowScene: React.FC = () => {
                     fontSize: 22,
                     fontWeight: 800,
                     color: chrome.badgeColor,
-                    letterSpacing: '0.03em',
                   }}
                 >
                   {chrome.badgeText}
                 </span>
-                <span style={{ fontSize: 28, fontWeight: 600, color: '#f1f5f9' }}>
+                <span style={{ fontSize: 26, fontWeight: 600, color: '#f1f5f9' }}>
                   {chrome.fileName}
                 </span>
                 <span
@@ -572,7 +606,7 @@ export const CodeFlowScene: React.FC = () => {
                     height: 11,
                     borderRadius: '50%',
                     backgroundColor: '#ffe082',
-                    boxShadow: '0 0 12px rgba(255,224,130,0.85)',
+                    boxShadow: '0 0 12px rgba(255,224,130,0.9)',
                   }}
                 />
               </div>
@@ -581,30 +615,29 @@ export const CodeFlowScene: React.FC = () => {
                 style={{
                   height: '100%',
                   paddingLeft: 20,
-                  paddingRight: 20,
                   display: 'flex',
                   alignItems: 'center',
                   gap: 10,
-                  opacity: 0.36,
+                  opacity: 0.35,
                 }}
               >
                 <span style={{ fontSize: 20, fontWeight: 700, color: '#94a3b8' }}>
                   {chrome.badgeText}
                 </span>
-                <span style={{ fontSize: 26, color: '#94a3b8' }}>{chrome.neighborTab}</span>
+                <span style={{ fontSize: 24, color: '#94a3b8' }}>{chrome.neighborTab}</span>
               </div>
             </div>
 
             <div
               style={{
-                height: 46,
-                backgroundColor: 'rgba(8, 11, 20, 0.92)',
+                height: 44,
+                backgroundColor: 'rgba(8, 11, 20, 0.94)',
                 borderTop: '1px solid rgba(148,163,184,0.08)',
-                paddingLeft: 26,
+                paddingLeft: 24,
                 display: 'flex',
                 alignItems: 'center',
                 gap: 10,
-                fontSize: 22,
+                fontSize: 21,
                 color: '#64748b',
               }}
             >
@@ -616,36 +649,36 @@ export const CodeFlowScene: React.FC = () => {
             </div>
           </div>
 
-          {/* Scrolling Code Lines Container */}
+          {/* Code Rows inside Virtual Monitor */}
           <div
             style={{
               position: 'absolute',
-              left: 72,
-              right: 72,
-              top: scrollOffsetY,
+              left: EDITOR_PAD_LEFT,
+              top: EDITOR_TOP_OFFSET,
+              width: 2100,
             }}
           >
-            {/* Row 0: Subtle Song Comment Header */}
+            {/* Row 0: Subtle Song Comment */}
             {(() => {
               const dist = Math.abs(0 - smoothRow);
-              const dofBlur = dist > 1.3 ? Math.min(4.5, (dist - 1.1) * 1.35) : 0;
+              const dofBlur = dist > 0.8 ? Math.min(5, (dist - 0.6) * 1.6) : 0;
               return (
                 <div
                   style={{
                     height: ROW_STEP,
                     display: 'flex',
                     alignItems: 'center',
-                    paddingLeft: 18,
-                    opacity: Math.max(0.14, 0.55 - dist * 0.12),
+                    opacity: Math.max(0.12, 0.52 - dist * 0.14),
                     filter: dofBlur > 0.2 ? `blur(${dofBlur.toFixed(1)}px)` : 'none',
                   }}
                 >
-                  <span style={{ width: 64, fontSize: 30, color: '#334155' }}>01</span>
+                  <span style={{ width: GUTTER_W, fontSize: 30, color: '#334155' }}>01</span>
                   <span
                     style={{
-                      fontSize: 34,
+                      fontSize: 36,
                       color: '#64748b',
                       fontStyle: 'italic',
+                      whiteSpace: 'nowrap',
                     }}
                   >
                     {chrome.commentLine}
@@ -654,17 +687,17 @@ export const CodeFlowScene: React.FC = () => {
               );
             })()}
 
-            {/* Row 1: Function Declaration */}
+            {/* Row 1: Function Header */}
             {(() => {
               const isHeaderActive = activeIdx === -1;
               const headerTokens = tokenizeCode(chrome.headerCode);
               const dist = Math.abs(1 - smoothRow);
               const dofBlur = isHeaderActive
                 ? 0
-                : Math.min(4.5, Math.max(0, (dist - 0.5) * 1.25));
+                : Math.min(5, Math.max(0, (dist - 0.35) * 1.55));
               const rowOpacity = isHeaderActive
                 ? 1
-                : Math.max(0.15, 0.52 - dist * 0.11);
+                : Math.max(0.14, 0.54 - dist * 0.13);
 
               return (
                 <div
@@ -673,8 +706,7 @@ export const CodeFlowScene: React.FC = () => {
                     display: 'flex',
                     alignItems: 'center',
                     position: 'relative',
-                    paddingLeft: 18,
-                    paddingRight: 18,
+                    paddingRight: 36,
                     borderRadius: 10,
                     backgroundColor: isHeaderActive
                       ? 'rgba(56, 189, 248, 0.08)'
@@ -682,13 +714,15 @@ export const CodeFlowScene: React.FC = () => {
                     borderLeft: isHeaderActive
                       ? `5px solid ${chrome.badgeColor}`
                       : '5px solid transparent',
+                    paddingLeft: 14,
+                    marginLeft: -19,
                     opacity: rowOpacity,
                     filter: dofBlur > 0.2 ? `blur(${dofBlur.toFixed(1)}px)` : 'none',
                   }}
                 >
                   <span
                     style={{
-                      width: 64,
+                      width: GUTTER_W,
                       flexShrink: 0,
                       fontSize: 30,
                       color: isHeaderActive ? '#cbd5e1' : '#334155',
@@ -696,20 +730,26 @@ export const CodeFlowScene: React.FC = () => {
                   >
                     02
                   </span>
-                  <div style={{ flex: 1, fontSize: 40, lineHeight: 1.28 }}>
+                  <div
+                    style={{
+                      fontSize: FONT_SIZE,
+                      lineHeight: 1.2,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     {renderSlicedTokens(headerTokens, headerRevealed, isHeaderActive, false)}
                     {isHeaderActive && (
                       <span
                         style={{
                           display: 'inline-block',
                           width: 5,
-                          height: '1.1em',
-                          backgroundColor: '#fffdf5',
-                          marginLeft: 3,
-                          verticalAlign: '-0.15em',
+                          height: '1.12em',
+                          backgroundColor: '#fffef8',
+                          marginLeft: 2,
+                          verticalAlign: '-0.16em',
                           boxShadow:
-                            '0 0 18px 4px rgba(255,224,130,0.95), 0 0 42px 10px rgba(199,125,255,0.55)',
-                          opacity: headerProgress < 1 || caretBlink ? 1 : 0.12,
+                            '0 0 20px 5px rgba(255,224,130,0.95), 0 0 48px 12px rgba(199,125,255,0.6)',
+                          opacity: headerProgress < 1 || caretBlink ? 1 : 0.14,
                         }}
                       />
                     )}
@@ -718,7 +758,7 @@ export const CodeFlowScene: React.FC = () => {
               );
             })()}
 
-            {/* Rows 2..N+1: Synced Real JS Lyric Lines */}
+            {/* Rows 2..N+1: Macro-Tracked Idiomatic JS Lyric Lines */}
             {codeEntries.map((entry, idx) => {
               const { line, meta } = entry;
               const rowIndex = idx + 2;
@@ -739,21 +779,9 @@ export const CodeFlowScene: React.FC = () => {
                 ? getAutoCloseGhost(fullCode, revealedChars)
                 : '';
 
-              // Fit comfortably inside camera frame without cutting off edges
-              const codeLen = fullCode.length + meta.indent * 2;
-              const fontSize =
-                codeLen <= 28 ? 44 : codeLen <= 36 ? 39 : codeLen <= 45 ? 34 : 30;
-
-              const lineStartFrame = Math.max(0, Math.round((line.start - 0.1) * fps));
-              const entrySpring = spring({
-                frame: Math.max(0, frame - lineStartFrame),
-                fps,
-                config: { damping: 20, stiffness: 120 },
-              });
-
-              const indentPx = Math.min(2, meta.indent) * 28;
+              const indentPx = Math.min(2, meta.indent) * INDENT_STEP;
               const showErrorLens =
-                Boolean(meta.errorHint) && (isPast || typeProgress >= 0.8);
+                Boolean(meta.errorHint) && (isPast || typeProgress >= 0.78);
               const showAutocomplete =
                 isActive &&
                 Array.isArray(meta.autocomplete) &&
@@ -761,28 +789,25 @@ export const CodeFlowScene: React.FC = () => {
                 typeProgress > 0.25 &&
                 typeProgress < 0.92;
 
-              // Optical Depth-of-Field (f/1.4 cinema lens blur on older lines!)
+              // Real f/1.4 Optical Depth-of-Field blur on non-active rows
               const dist = Math.abs(rowIndex - smoothRow);
               const dofBlur = isActive
                 ? 0
-                : Math.min(4.6, Math.max(0, (dist - 0.35) * 1.3));
+                : Math.min(5.2, Math.max(0, (dist - 0.3) * 1.55));
               const rowOpacity = isActive
                 ? 1
-                : Math.max(0.14, 0.56 - dist * 0.13);
+                : Math.max(0.14, 0.56 - dist * 0.14);
 
               return (
                 <div
                   key={line.id}
                   style={{
-                    minHeight: ROW_STEP,
+                    height: ROW_STEP,
                     display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'center',
+                    alignItems: 'center',
                     position: 'relative',
-                    paddingLeft: 18,
-                    paddingRight: 18,
-                    paddingTop: 12,
-                    paddingBottom: 12,
+                    paddingLeft: 14,
+                    marginLeft: -19,
                     borderRadius: 10,
                     backgroundColor: isActive
                       ? 'rgba(56, 189, 248, 0.085)'
@@ -792,200 +817,190 @@ export const CodeFlowScene: React.FC = () => {
                       : '5px solid transparent',
                     opacity: rowOpacity,
                     filter: dofBlur > 0.2 ? `blur(${dofBlur.toFixed(1)}px)` : 'none',
-                    transform: isActive
-                      ? `translateY(${((1 - entrySpring) * 18).toFixed(1)}px)`
-                      : 'none',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'flex-start' }}>
-                    <span
-                      style={{
-                        width: 64,
-                        flexShrink: 0,
-                        fontSize: 30,
-                        paddingTop: 6,
-                        color: isActive ? '#e2e8f0' : '#334155',
-                        fontWeight: isActive ? 600 : 400,
-                      }}
-                    >
-                      {rowNum}
-                    </span>
+                  <span
+                    style={{
+                      width: GUTTER_W,
+                      flexShrink: 0,
+                      fontSize: 30,
+                      color: isActive ? '#e2e8f0' : '#334155',
+                      fontWeight: isActive ? 600 : 400,
+                    }}
+                  >
+                    {rowNum}
+                  </span>
 
+                  <div
+                    style={{
+                      paddingLeft: indentPx,
+                      position: 'relative',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     <div
                       style={{
-                        flex: 1,
-                        paddingLeft: indentPx,
-                        position: 'relative',
-                        minWidth: 0,
+                        fontSize: FONT_SIZE,
+                        lineHeight: 1.2,
+                        whiteSpace: 'nowrap',
                       }}
                     >
-                      <div
-                        style={{
-                          fontSize,
-                          lineHeight: 1.32,
-                          whiteSpace: 'pre-wrap',
-                          wordBreak: 'break-word',
-                        }}
-                      >
-                        {renderSlicedTokens(
-                          tokens,
-                          revealedChars,
-                          isActive,
-                          Boolean(meta.errorHint) && typeProgress >= 0.65
-                        )}
-
-                        {isActive && (
-                          <span
-                            style={{
-                              display: 'inline-block',
-                              width: 5,
-                              height: '1.12em',
-                              backgroundColor: '#fffdf5',
-                              marginLeft: 2,
-                              verticalAlign: '-0.15em',
-                              boxShadow:
-                                '0 0 18px 4px rgba(255,224,130,0.95), 0 0 44px 10px rgba(255,92,124,0.52)',
-                              opacity: typeProgress < 1 || caretBlink ? 1 : 0.14,
-                            }}
-                          />
-                        )}
-
-                        {/* VS Code Auto-Close trailing `");` ghost */}
-                        {autoCloseGhost && (
-                          <span style={{ color: 'rgba(255, 224, 130, 0.35)' }}>
-                            {autoCloseGhost}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Signature OLED Glass-Monitor Reflection below active line */}
-                      {isActive && (
-                        <div
-                          style={{
-                            position: 'absolute',
-                            left: indentPx,
-                            right: 0,
-                            top: '96%',
-                            fontSize,
-                            lineHeight: 1.2,
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            transform: 'scaleY(-0.74)',
-                            transformOrigin: 'top left',
-                            opacity: 0.22,
-                            filter: 'blur(1.8px)',
-                            WebkitMaskImage:
-                              'linear-gradient(180deg, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0) 90%)',
-                            maskImage:
-                              'linear-gradient(180deg, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0) 90%)',
-                            pointerEvents: 'none',
-                            userSelect: 'none',
-                          }}
-                        >
-                          {renderSlicedTokens(tokens, revealedChars, false, false)}
-                        </div>
+                      {renderSlicedTokens(
+                        tokens,
+                        revealedChars,
+                        isActive,
+                        Boolean(meta.errorHint) && typeProgress >= 0.62
                       )}
 
-                      {/* Inline VS Code Error Lens */}
-                      {showErrorLens && meta.errorHint && (
-                        <div
+                      {isActive && (
+                        <span
                           style={{
-                            marginTop: 10,
-                            fontSize: 24,
+                            display: 'inline-block',
+                            width: 5,
+                            height: '1.14em',
+                            backgroundColor: '#fffef8',
+                            marginLeft: 2,
+                            verticalAlign: '-0.16em',
+                            boxShadow:
+                              '0 0 22px 5px rgba(255,224,130,0.95), 0 0 54px 12px rgba(255,92,124,0.58)',
+                            opacity: typeProgress < 1 || caretBlink ? 1 : 0.14,
+                          }}
+                        />
+                      )}
+
+                      {autoCloseGhost && (
+                        <span style={{ color: 'rgba(255, 224, 130, 0.36)' }}>
+                          {autoCloseGhost}
+                        </span>
+                      )}
+
+                      {/* Inline VS Code Error Lens right next to the line (just like ref video!) */}
+                      {showErrorLens && meta.errorHint && (
+                        <span
+                          style={{
+                            marginLeft: 28,
+                            fontSize: 26,
                             color: '#f87171',
-                            opacity: isActive ? 0.9 : 0.4,
+                            opacity: isActive ? 0.92 : 0.45,
                             fontStyle: 'italic',
-                            textShadow: isActive ? '0 0 16px rgba(239,68,68,0.5)' : 'none',
+                            textShadow: isActive ? '0 0 18px rgba(239,68,68,0.55)' : 'none',
                           }}
                         >
                           {`! ${meta.errorHint}`}
-                        </div>
-                      )}
-
-                      {/* VS Code IntelliSense Autocomplete Popup */}
-                      {showAutocomplete && meta.autocomplete && (
-                        <div
-                          style={{
-                            position: 'absolute',
-                            left: indentPx + 110,
-                            top: '112%',
-                            width: 390,
-                            backgroundColor: '#0c111e',
-                            border: '2px solid #26334d',
-                            borderRadius: 8,
-                            boxShadow: '0 22px 54px rgba(0,0,0,0.82)',
-                            overflow: 'hidden',
-                            zIndex: 40,
-                          }}
-                        >
-                          {meta.autocomplete.map((opt, optIdx) => {
-                            const selected = optIdx === 0;
-                            return (
-                              <div
-                                key={optIdx}
-                                style={{
-                                  padding: '10px 18px',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between',
-                                  backgroundColor: selected ? '#1d4ed8' : 'transparent',
-                                  color: selected ? '#ffffff' : '#94a3b8',
-                                  fontSize: 26,
-                                  fontWeight: selected ? 600 : 400,
-                                }}
-                              >
-                                <span>{`"${opt}"`}</span>
-                                <span
-                                  style={{
-                                    fontSize: 20,
-                                    opacity: selected ? 0.88 : 0.5,
-                                  }}
-                                >
-                                  string
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
+                        </span>
                       )}
                     </div>
+
+                    {/* Signature OLED Mirror Reflection right below active line */}
+                    {isActive && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: indentPx,
+                          top: '100%',
+                          fontSize: FONT_SIZE,
+                          lineHeight: 1.15,
+                          whiteSpace: 'nowrap',
+                          transform: 'scaleY(-0.78)',
+                          transformOrigin: 'top left',
+                          opacity: 0.25,
+                          filter: 'blur(1.8px)',
+                          WebkitMaskImage:
+                            'linear-gradient(180deg, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0) 88%)',
+                          maskImage:
+                            'linear-gradient(180deg, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0) 88%)',
+                          pointerEvents: 'none',
+                          userSelect: 'none',
+                        }}
+                      >
+                        {renderSlicedTokens(tokens, revealedChars, false, false)}
+                      </div>
+                    )}
+
+                    {/* VS Code IntelliSense Autocomplete Popup right below caret */}
+                    {showAutocomplete && meta.autocomplete && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: Math.max(indentPx, revealedChars * CHAR_W - 140),
+                          top: '118%',
+                          width: 340,
+                          backgroundColor: '#0c111e',
+                          border: '2px solid #26334d',
+                          borderRadius: 8,
+                          boxShadow: '0 24px 56px rgba(0,0,0,0.86)',
+                          overflow: 'hidden',
+                          zIndex: 40,
+                        }}
+                      >
+                        {meta.autocomplete.map((opt, optIdx) => {
+                          const selected = optIdx === 0;
+                          return (
+                            <div
+                              key={optIdx}
+                              style={{
+                                padding: '9px 16px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                backgroundColor: selected ? '#1d4ed8' : 'transparent',
+                                color: selected ? '#ffffff' : '#94a3b8',
+                                fontSize: 24,
+                                fontWeight: selected ? 600 : 400,
+                              }}
+                            >
+                              <span>{`"${opt}"`}</span>
+                              <span
+                                style={{
+                                  fontSize: 18,
+                                  opacity: selected ? 0.88 : 0.5,
+                                }}
+                              >
+                                string
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
               );
             })}
 
-            {/* Closing Brace */}
+            {/* Final Closing Brace */}
             {showClosing && (
               <div
                 style={{
                   height: ROW_STEP,
                   display: 'flex',
                   alignItems: 'center',
-                  paddingLeft: 18,
                   opacity: closingOpacity,
                 }}
               >
-                <span style={{ width: 64, fontSize: 30, color: '#334155' }}>
+                <span style={{ width: GUTTER_W, fontSize: 30, color: '#334155' }}>
                   {String(codeEntries.length + 3).padStart(2, '0')}
                 </span>
-                <span style={{ fontSize: 42, color: '#c77dff' }}>{chrome.closingCode}</span>
+                <span style={{ fontSize: FONT_SIZE, color: '#c77dff' }}>
+                  {chrome.closingCode}
+                </span>
               </div>
             )}
           </div>
         </div>
       </AbsoluteFill>
 
-      {/* Deep Cinematic Optical Lens Vignette (all 4 edges) */}
+      {/* Deep Cinematic Optical Lens Vignette */}
       <AbsoluteFill
         style={{
           background:
-            'radial-gradient(ellipse 88% 72% at 50% 50%, rgba(3,4,8,0) 42%, rgba(3,4,8,0.62) 78%, rgba(2,3,6,0.95) 100%)',
+            'radial-gradient(ellipse 84% 68% at 50% 50%, rgba(2,3,7,0) 38%, rgba(2,3,7,0.65) 76%, rgba(1,2,5,0.96) 100%)',
           pointerEvents: 'none',
           zIndex: 30,
         }}
       />
 
-      <FilmGrain energy={0.18} dark grainOpacity={0.04} />
+      <FilmGrain energy={0.16} dark grainOpacity={0.04} />
 
       {outroFade > 0 && (
         <AbsoluteFill
