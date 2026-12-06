@@ -664,6 +664,7 @@
           <div class="field" id="codeLangWrap">
             <label for="inpCodeLang">Bahasa Kode</label>
             <select id="inpCodeLang">
+              <option value="js">JavaScript (.js)</option>
               <option value="ts">TypeScript (.ts)</option>
               <option value="php">PHP / Laravel (.php)</option>
               <option value="py">Python (.py)</option>
@@ -909,7 +910,7 @@
         el('inpVideoStyle').value = currentStyle;
       }
       if (document.activeElement !== el('inpCodeLang')) {
-        el('inpCodeLang').value = ov.codeLang || 'ts';
+        el('inpCodeLang').value = ov.codeLang || 'js';
       }
       el('codeLangWrap').style.display = currentStyle === 'codeFlow' ? 'block' : 'none';
       el('cardScenes').style.display = currentStyle === 'multiScene' ? 'block' : 'none';

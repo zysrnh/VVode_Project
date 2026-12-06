@@ -36,7 +36,7 @@ export interface LyricWord {
 }
 
 export type VideoStyle = 'codeFlow' | 'multiScene';
-export type CodeLanguage = 'ts' | 'php' | 'py' | 'tsx';
+export type CodeLanguage = 'js' | 'ts' | 'php' | 'py' | 'tsx';
 
 export interface CodeLineMeta {
   /** Poetic TypeScript/JS code representing this lyric line, e.g. `i.shouldveTold(you,` */

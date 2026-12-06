@@ -3,11 +3,11 @@ import path from 'node:path';
 import type { CodeLanguage, CodeLineMeta, LyricLine, LyricWord } from '../../src/types/song';
 import { cleanArtifactText, detectIsVocalise, isNonLyricArtifact } from './transcribe';
 
-const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.1-flash-lite';
 const FALLBACK_GEMINI_MODELS = [
+  'gemini-3.1-flash-lite',
   'gemini-flash-latest',
   'gemini-3-flash-preview',
-  'gemini-3.1-flash-lite',
 ];
 
 export function loadDotEnv(rootDir = process.cwd()): void {
@@ -192,17 +192,31 @@ async function uploadToGeminiFilesApi(
 async function callGeminiGenerateContent(
   model: string,
   apiKey: string,
-  body: unknown
+  body: unknown,
+  timeoutMs = 35000
 ): Promise<{ status: number; text: string }> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model
   )}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const resp = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  return { status: resp.status, text: await resp.text() };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    return { status: resp.status, text: await resp.text() };
+  } catch (err) {
+    const isAbort = err instanceof Error && err.name === 'AbortError';
+    if (isAbort) {
+      return { status: 504, text: `Request timeout after ${Math.round(timeoutMs / 1000)}s` };
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export interface GeminiLyricsOptions {
@@ -221,7 +235,7 @@ export function buildFallbackCodeLine(
   text: string,
   index: number,
   total: number,
-  codeLang: CodeLanguage = 'ts',
+  codeLang: CodeLanguage = 'js',
   isVocalise = false
 ): CodeLineMeta {
   const safe = text.replace(/"/g, "'").trim();
@@ -237,10 +251,10 @@ export function buildFallbackCodeLine(
 
   if (codeLang === 'php') {
     const patterns = [
-      `$aku->tanya("${safe}");`,
-      `$hati->rasa("${safe}");`,
+      `$rasa = "${safe}";`,
+      `if ($hati->merasa("${safe}")) {`,
       `return hidup("${safe}");`,
-      `throw new Rasa("${safe}");`,
+      `throw new Exception("${safe}");`,
     ];
     const code = isLast ? `return "${safe}";` : patterns[index % patterns.length];
     return {
@@ -252,9 +266,9 @@ export function buildFallbackCodeLine(
 
   if (codeLang === 'py') {
     const patterns = [
-      `aku("${safe}")`,
-      `rasa("${safe}")`,
-      `await hati("${safe}")`,
+      `rasa = "${safe}"`,
+      `if hati("${safe}"):`,
+      `await hidup("${safe}")`,
       `return "${safe}"`,
     ];
     const code = isLast ? `return "${safe}"` : patterns[index % patterns.length];
@@ -279,17 +293,20 @@ export function buildFallbackCodeLine(
     };
   }
 
-  // Default: clean readable TypeScript
+  // Default: genuine idiomatic JavaScript / TypeScript flow
   const patterns = [
-    `aku.tanya("${safe}");`,
-    `hati.rasa("${safe}");`,
+    `const rasa = "${safe}";`,
+    `if (!mengerti("${safe}")) {`,
     `await hidup("${safe}");`,
+    `throw new Error("${safe}");`,
+    `const sadar = "${safe}";`,
+    `while (masih("${safe}")) {`,
     `return "${safe}";`,
   ];
   const code = isLast ? `return "${safe}";` : patterns[index % patterns.length];
   return {
     code,
-    indent: isMidClimax ? 2 : 1,
+    indent: index >= 2 && index <= 4 ? 2 : 1,
     errorHint: isMidClimax ? 'terlalu dalam' : undefined,
   };
 }
@@ -298,7 +315,7 @@ export async function transcribeAndAlignWithGemini(
   opts: GeminiLyricsOptions
 ): Promise<LyricLine[]> {
   const { audioPath, durationSec, title, artist, language, userLyricsHint, apiKey } = opts;
-  const codeLang: CodeLanguage = opts.codeLang || 'ts';
+  const codeLang: CodeLanguage = opts.codeLang || 'js';
   const primaryModel = opts.model || DEFAULT_GEMINI_MODEL;
 
   let referenceLyrics = userLyricsHint ? stripLrcTimestamps(userLyricsHint) : '';
@@ -344,32 +361,43 @@ export async function transcribeAndAlignWithGemini(
       : `Keep the exact original sung language — NEVER translate lyrics into another language.`;
 
   const codeLangExample: Record<CodeLanguage, string> = {
-    ts: `TypeScript (.ts). Example: aku.tanya("Tak pernah ku mengerti"); | hati.rasa("Aku segila ini"); | return hidup("Aku hidup untukmu"); | throw error("Aku mati tanpamu"); | // oh-oh...`,
-    php: `PHP/Laravel (.php). Example: $aku->tanya("Tak pernah ku mengerti"); | $hati->rasa("Aku segila ini"); | return hidup("Aku hidup untukmu"); | throw new Error("Aku mati tanpamu"); | // oh-oh...`,
-    py: `Python (.py). Example: aku("Tak pernah ku mengerti") | rasa("Aku segila ini") | return hidup("Aku hidup untukmu") | raise Error("Aku mati tanpamu") | # oh-oh...`,
-    tsx: `React TSX (.tsx). Example: <Hati>{"Tak pernah ku mengerti"}</Hati> | <Rasa text="Aku segila ini" /> | <Hidup untuk="Aku hidup untukmu" />`,
+    js: `Genuine idiomatic JavaScript (.js) that flows like a REAL program (NOT repetitive obj.verb() calls!). Mix real JS constructs naturally across lines:
+  - const hati = "Tak pernah ku mengerti";
+  - if (aku.segila("ini")) {
+  -   await hidup("Aku hidup untukmu");
+  -   throw new Error("Aku mati tanpamu");
+  - }
+  - try { const sadar = "Tak pernah kusadari"; }
+  - catch { console.log("Aku sebodoh ini"); }
+  - return hidup("Aku hidup untukmu");
+  - // Uh-oh-oh-ah`,
+    ts: `Genuine idiomatic TypeScript (.ts) mixing const, if, await, try/catch, throw new Error, return, and // comments naturally.`,
+    php: `Genuine idiomatic PHP/Laravel (.php) mixing $var = "...", if (...), return, throw new Exception("..."), and // comments.`,
+    py: `Genuine idiomatic Python (.py) mixing variables, if/else, await, raise ValueError("..."), return, and # comments.`,
+    tsx: `Clean React TSX (.tsx) mixing const, return, and readable JSX components with lyric text props.`,
   };
 
   const promptParts = [
-    `You are a precise audio-to-lyrics alignment and poetic code formatting engine for a vertical coding-style lyric video.`,
+    `You are a precise audio-to-lyrics alignment and idiomatic code formatting engine for a cinematic coding lyric video.`,
     `Listen carefully to the attached audio from 0.00 seconds to ${durationSec.toFixed(2)} seconds.`,
     `Song metadata: Title="${title}", Artist="${artist}".`,
     langRule,
     referenceLyrics
       ? `Below are the official full-song lyrics for reference. Note that the attached audio might only be a short clip/chorus from the middle of the song. Match ONLY the exact lines that are actually sung in this audio clip, using the exact spelling from the reference, and give their exact start/end timestamps in seconds relative to 0.00 of THIS audio file:\n---\n${referenceLyrics}\n---`
       : `Transcribe every sung lyric phrase heard in this audio clip accurately with exact start/end timestamps in seconds relative to 0.00 of THIS audio file.`,
-    `For EACH lyric line, also generate a clean, HIGHLY READABLE poetic code line in ${codeLangExample[codeLang]}`,
-    `CRITICAL READABILITY RULES for "code":`,
-    `- Keep the ACTUAL lyric words 100% readable with normal spaces inside double quotes ("...")! NEVER mash long lyrics into hard-to-read camelCase.`,
-    `- Keep the code prefix SHORT (1-2 short words max, like aku., hati., if, return, await, throw) so the viewer reads the lyric effortlessly without eye strain.`,
-    `- For vocalises like "Oh-oh-uh", format as a comment ("// oh-oh-uh" or "# oh-oh-uh").`,
-    `- Set "indent" to 1 (normal) or 2 (nested inside an if/block).`,
-    `- Add "errorHint" (short 2-3 word emotional note in the song's language, e.g. "terlalu sakit") on ONLY 1 or 2 most emotional lines; leave empty string "" on other lines.`,
+    `For EACH lyric line, write ONE clean, authentic line of code in:\n${codeLangExample[codeLang]}`,
+    `CRITICAL STYLE & READABILITY RULES for "code":`,
+    `- Make the sequence of lines read like a REAL, coherent JavaScript/code function body — vary statements (const, let, if, await, try, catch, throw new Error, return, console.log, // comment). NEVER repeat the same obj.verb("...") pattern on consecutive lines!`,
+    `- Keep the ACTUAL lyric words 100% intact & easy to read with normal spaces inside double quotes ("...")!`,
+    `- Keep every line concise (ideally <= 42 characters) so it looks crisp and never wraps awkwardly.`,
+    `- For vocalises like "Oh-oh-uh" / "Uh-oh-oh-ah", ALWAYS write a comment ("// Uh-oh-oh-ah").`,
+    `- Set "indent" to 1 (top level inside function) or 2 (nested inside an if / try / block) so the indentation creates real code structure.`,
+    `- Add "errorHint" (short 2-3 word emotional note in the song's language, e.g. "tak terbalas") on ONLY 1 or 2 emotional peak lines; leave empty string "" on other lines.`,
     `- Add "autocomplete" (array of 3 short 1-2 word strings, first item matching a key word in that line's string) on ONLY 1 or 2 highlight lines; leave empty array [] on other lines.`,
     `Output Rules:`,
     `1. Output strictly valid JSON matching the schema.`,
     `2. Timestamps MUST be accurate in decimal seconds (e.g. 6.75), strictly inside [0, ${durationSec.toFixed(2)}], sorted chronologically, with end > start.`,
-    `3. Each line should be a complete natural singable line (2 to 7 words) so it fits cleanly on one line.`,
+    `3. Each line should be a complete natural singable line (2 to 7 words).`,
     `4. Do NOT include instrumental markers like [Music], [Intro], [Lirik], or translator credits.`,
   ];
 
@@ -424,7 +452,10 @@ export async function transcribeAndAlignWithGemini(
     if (res.status >= 200 && res.status < 300) {
       break;
     }
-    if ((res.status === 404 || res.status === 429 || res.status === 503) && i < modelCandidates.length - 1) {
+    if (
+      (res.status === 404 || res.status === 429 || res.status === 503 || res.status === 504) &&
+      i < modelCandidates.length - 1
+    ) {
       console.warn(
         `[Gemini] Model ${usedModel} gagal (HTTP ${res.status}), mencoba model berikutnya...`
       );

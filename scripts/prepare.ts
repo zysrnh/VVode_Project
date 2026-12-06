@@ -131,7 +131,7 @@ async function resolveLyrics(
         title: songMeta.title,
         artist: songMeta.artist,
         language: overrides.language,
-        codeLang: overrides.codeLang || 'ts',
+        codeLang: overrides.codeLang || 'js',
         userLyricsHint: userHint,
         apiKey: geminiApiKey,
         model: getGeminiModel(ROOT_DIR),
@@ -236,7 +236,7 @@ async function resolveLyrics(
   }
 
   // Ensure every lyric line has a clean readable codeLine for CodeFlow mode
-  const codeLang = overrides.codeLang || 'ts';
+  const codeLang = overrides.codeLang || 'js';
   lines = lines.map((line, idx) =>
     line.codeLine?.code
       ? line

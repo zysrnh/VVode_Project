@@ -642,6 +642,7 @@ const server = http.createServer(async (req, res) => {
         overrides.videoStyle = body.videoStyle;
       }
       if (
+        body.codeLang === 'js' ||
         body.codeLang === 'ts' ||
         body.codeLang === 'php' ||
         body.codeLang === 'py' ||
@@ -717,7 +718,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       const overridesNow = readJsonSafe<SongOverrides>(OVERRIDES_PATH, {});
-      const codeLangNow: CodeLanguage = overridesNow.codeLang || 'ts';
+      const codeLangNow: CodeLanguage = overridesNow.codeLang || 'js';
 
       const normalized: LyricLine[] = body.lyrics
         .map((item, idx) => {

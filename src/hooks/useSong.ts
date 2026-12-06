@@ -165,11 +165,12 @@ export function getSongDataSync(): SongHookValue {
 
   const videoStyle: VideoStyle = overrides.videoStyle === 'multiScene' ? 'multiScene' : 'codeFlow';
   const codeLang: CodeLanguage =
+    overrides.codeLang === 'ts' ||
     overrides.codeLang === 'php' ||
     overrides.codeLang === 'py' ||
     overrides.codeLang === 'tsx'
       ? overrides.codeLang
-      : 'ts';
+      : 'js';
 
   return {
     ready,
