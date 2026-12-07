@@ -99,7 +99,181 @@ function slugSnake(title: string): string {
     .join('_');
 }
 
-function getLangChrome(codeLang: CodeLanguage, title: string, artist: string): {
+interface ScenePalette {
+  bg: string;
+  vignetteRgb: string;
+  vignetteOuterRgb: string;
+  rimPrimaryRgb: string;
+  rimSecondaryRgb: string;
+  shaftPrimaryRgb: string;
+  shaftMidRgb: string;
+  shaftClimaxRgb: string;
+  lowerDepthRgb: string;
+  activeGlowRgb: string;
+  activeGlowSecRgb: string;
+  emotionalBloomRgb: string;
+  emotionalBloomSecRgb: string;
+  bandBgRgb: string;
+  bandTopEdgeRgb: string;
+  bandBotEdgeRgb: string;
+  bandLeftAccentRgb: string;
+  bandShadowRgb: string;
+  stringColor: string;
+  stringGlowRgb: string;
+  stringInnerGlowRgb: string;
+  emotionalWordColor: string;
+  emotionalWordGlowRgb: string;
+  emotionalWordInnerRgb: string;
+  climaxCommentColor: string;
+  climaxWordColor: string;
+  climaxGlowRgb: string;
+  climaxGlowSecRgb: string;
+  caretColor: string;
+  caretFinalColor: string;
+  caretGlowRgb: string;
+  caretOuterGlowRgb: string;
+  flareWideNormal: string;
+  flareCoreNormal: string;
+  flareWideClimax: string;
+  flareCoreClimax: string;
+  bokehWarmRgb: string;
+  bokehCoolRgb: string;
+  bokehAccentRgb: string;
+  edgeAberrationLeftRgb: string;
+  edgeAberrationRightRgb: string;
+}
+
+const PALETTE_AMBER_MIDNIGHT: ScenePalette = {
+  bg: '#05060a',
+  vignetteRgb: '5, 6, 10',
+  vignetteOuterRgb: '1, 2, 5',
+  rimPrimaryRgb: '32, 186, 218',
+  rimSecondaryRgb: '18, 102, 168',
+  shaftPrimaryRgb: '86, 198, 232',
+  shaftMidRgb: '255, 192, 108',
+  shaftClimaxRgb: '244, 114, 182',
+  lowerDepthRgb: '24, 68, 112',
+  activeGlowRgb: '255, 194, 88',
+  activeGlowSecRgb: '255, 138, 72',
+  emotionalBloomRgb: '212, 48, 104',
+  emotionalBloomSecRgb: '143, 11, 19',
+  bandBgRgb: '16, 36, 68',
+  bandTopEdgeRgb: '96, 178, 255',
+  bandBotEdgeRgb: '255, 202, 112',
+  bandLeftAccentRgb: '255, 212, 128',
+  bandShadowRgb: '255, 190, 90',
+  stringColor: '#ffe49e',
+  stringGlowRgb: '255, 198, 92',
+  stringInnerGlowRgb: '255, 232, 168',
+  emotionalWordColor: '#fff5d1',
+  emotionalWordGlowRgb: '255, 196, 86',
+  emotionalWordInnerRgb: '255, 244, 200',
+  climaxCommentColor: '#f472b6',
+  climaxWordColor: '#ffc6e5',
+  climaxGlowRgb: '244, 114, 182',
+  climaxGlowSecRgb: '255, 200, 130',
+  caretColor: '#fff9e6',
+  caretFinalColor: '#ffe4f2',
+  caretGlowRgb: '255, 212, 118',
+  caretOuterGlowRgb: '255, 162, 74',
+  flareWideNormal:
+    'linear-gradient(90deg, transparent 0%, rgba(255,186,88,0.14) 30%, rgba(255,232,164,0.42) 64%, rgba(96,192,255,0.14) 88%, transparent 100%)',
+  flareCoreNormal:
+    'linear-gradient(90deg, transparent 0%, rgba(255,196,92,0.3) 38%, rgba(255,248,220,0.8) 64%, rgba(255,196,92,0.22) 84%, transparent 100%)',
+  flareWideClimax:
+    'linear-gradient(90deg, transparent 0%, rgba(244,114,182,0.16) 30%, rgba(255,214,236,0.44) 64%, rgba(244,114,182,0.14) 88%, transparent 100%)',
+  flareCoreClimax:
+    'linear-gradient(90deg, transparent 0%, rgba(244,114,182,0.35) 38%, rgba(255,240,248,0.85) 64%, rgba(244,114,182,0.28) 84%, transparent 100%)',
+  bokehWarmRgb: '255, 208, 128',
+  bokehCoolRgb: '96, 208, 236',
+  bokehAccentRgb: '236, 72, 153',
+  edgeAberrationLeftRgb: '34, 211, 238',
+  edgeAberrationRightRgb: '244, 63, 94',
+};
+
+// Olivia Rodrigo / GUTS / Dark Pop-Rock ("The Cure", poison, toxins, bloodstream):
+// Obsidian violet darkroom + electric lavender glow + toxic deep crimson heartbreak accents
+const PALETTE_VIOLET_TOXIC: ScenePalette = {
+  bg: '#07040d',
+  vignetteRgb: '7, 4, 13',
+  vignetteOuterRgb: '3, 1, 7',
+  rimPrimaryRgb: '168, 85, 247',
+  rimSecondaryRgb: '126, 34, 206',
+  shaftPrimaryRgb: '192, 132, 252',
+  shaftMidRgb: '244, 63, 94',
+  shaftClimaxRgb: '225, 29, 72',
+  lowerDepthRgb: '88, 28, 135',
+  activeGlowRgb: '192, 132, 252',
+  activeGlowSecRgb: '147, 51, 234',
+  emotionalBloomRgb: '225, 29, 72',
+  emotionalBloomSecRgb: '136, 19, 55',
+  bandBgRgb: '44, 16, 70',
+  bandTopEdgeRgb: '192, 132, 252',
+  bandBotEdgeRgb: '244, 63, 94',
+  bandLeftAccentRgb: '232, 121, 249',
+  bandShadowRgb: '192, 132, 252',
+  stringColor: '#f3e8ff',
+  stringGlowRgb: '192, 132, 252',
+  stringInnerGlowRgb: '245, 208, 254',
+  emotionalWordColor: '#ffe4ec',
+  emotionalWordGlowRgb: '244, 63, 94',
+  emotionalWordInnerRgb: '255, 228, 236',
+  climaxCommentColor: '#fb7185',
+  climaxWordColor: '#ffe4e6',
+  climaxGlowRgb: '225, 29, 72',
+  climaxGlowSecRgb: '192, 132, 252',
+  caretColor: '#fae8ff',
+  caretFinalColor: '#ffe4e6',
+  caretGlowRgb: '217, 70, 239',
+  caretOuterGlowRgb: '225, 29, 72',
+  flareWideNormal:
+    'linear-gradient(90deg, transparent 0%, rgba(168,85,247,0.16) 30%, rgba(243,232,255,0.44) 64%, rgba(244,63,94,0.18) 88%, transparent 100%)',
+  flareCoreNormal:
+    'linear-gradient(90deg, transparent 0%, rgba(192,132,252,0.34) 38%, rgba(255,245,255,0.84) 64%, rgba(244,63,94,0.28) 84%, transparent 100%)',
+  flareWideClimax:
+    'linear-gradient(90deg, transparent 0%, rgba(225,29,72,0.22) 30%, rgba(255,220,232,0.48) 64%, rgba(168,85,247,0.18) 88%, transparent 100%)',
+  flareCoreClimax:
+    'linear-gradient(90deg, transparent 0%, rgba(244,63,94,0.42) 38%, rgba(255,240,245,0.9) 64%, rgba(192,132,252,0.32) 84%, transparent 100%)',
+  bokehWarmRgb: '216, 180, 254',
+  bokehCoolRgb: '168, 85, 247',
+  bokehAccentRgb: '244, 63, 94',
+  edgeAberrationLeftRgb: '168, 85, 247',
+  edgeAberrationRightRgb: '244, 63, 94',
+};
+
+function detectEnglishSong(title: string, artist: string, lyrics: LyricLine[]): boolean {
+  const sample = `${title} ${artist} ${lyrics.map((l) => l.text).join(' ')}`.toLowerCase();
+  const enHits = (
+    sample.match(
+      /\b(the|my|is|of|in|and|you|your|it|that|never|enough|heart|love|not|for|me|because|but|feels|head|cure|poison)\b/g
+    ) ?? []
+  ).length;
+  const idHits = (
+    sample.match(
+      /\b(aku|kamu|tak|pernah|yang|ini|untukmu|tanpamu|cinta|hidup|mati|dan|di|ku|mengerti|kusadari)\b/g
+    ) ?? []
+  ).length;
+  return enHits > idHits;
+}
+
+function resolveScenePalette(title: string, artist: string, lyrics: LyricLine[]): ScenePalette {
+  const sample = `${title} ${artist} ${lyrics.map((l) => l.text).join(' ')}`.toLowerCase();
+  if (
+    /(olivia rodrigo|the cure|poison|toxins|bloodstream|vampire|grudge|sour|guts|antidote|medication)/i.test(
+      sample
+    )
+  ) {
+    return PALETTE_VIOLET_TOXIC;
+  }
+  return PALETTE_AMBER_MIDNIGHT;
+}
+
+function getLangChrome(
+  codeLang: CodeLanguage,
+  title: string,
+  artist: string,
+  isEnglish: boolean
+): {
   fileName: string;
   neighborTab: string;
   badgeText: string;
@@ -113,6 +287,7 @@ function getLangChrome(codeLang: CodeLanguage, title: string, artist: string): {
 } {
   const camel = slugCamel(title);
   const snake = slugSnake(title);
+  const param = isEnglish ? 'you' : 'kamu';
 
   if (codeLang === 'php') {
     return {
@@ -122,7 +297,7 @@ function getLangChrome(codeLang: CodeLanguage, title: string, artist: string): {
       badgeColor: '#8892bf',
       langDisplay: 'PHP',
       commentLine: `// ${artist} — ${title}`,
-      headerCode: `function ${camel}($kamu) {`,
+      headerCode: `function ${camel}($${param}) {`,
       closingCode: '}',
       exportFooter: `// end of ${camel}.php`,
       fnLabel: `fn ${camel}`,
@@ -136,9 +311,9 @@ function getLangChrome(codeLang: CodeLanguage, title: string, artist: string): {
       badgeColor: '#facc15',
       langDisplay: 'Python',
       commentLine: `# ${artist} — ${title}`,
-      headerCode: `async def ${snake}(kamu):`,
-      closingCode: '# selesai',
-      exportFooter: `await ${snake}(kamu)`,
+      headerCode: `async def ${snake}(${param}):`,
+      closingCode: isEnglish ? '# end' : '# selesai',
+      exportFooter: `await ${snake}(${param})`,
       fnLabel: `def ${snake}`,
     };
   }
@@ -165,7 +340,7 @@ function getLangChrome(codeLang: CodeLanguage, title: string, artist: string): {
       badgeColor: '#3b82f6',
       langDisplay: 'TypeScript',
       commentLine: `// ${artist} — ${title}`,
-      headerCode: `async function ${camel}(kamu) {`,
+      headerCode: `async function ${camel}(${param}) {`,
       closingCode: '}',
       exportFooter: `export default ${camel};`,
       fnLabel: `fn ${camel}`,
@@ -178,26 +353,26 @@ function getLangChrome(codeLang: CodeLanguage, title: string, artist: string): {
     badgeColor: '#f7df1e',
     langDisplay: 'JavaScript',
     commentLine: `// ${artist} — ${title}`,
-    headerCode: `async function ${camel}(kamu) {`,
+    headerCode: `async function ${camel}(${param}) {`,
     closingCode: '}',
     exportFooter: `export default ${camel};`,
     fnLabel: `fn ${camel}`,
   };
 }
 
-function tokenizeCode(code: string, glowLevel: number): SyntaxToken[] {
+function tokenizeCode(code: string, glowLevel: number, palette: ScenePalette): SyntaxToken[] {
   const trimmed = code.trimStart();
   const bloomMul = 1 + glowLevel * 0.45;
   if (trimmed.startsWith('//') || trimmed.startsWith('#')) {
     return [
       {
         text: code,
-        color: '#f472b6',
-        glow: `0 0 ${Math.round(24 * bloomMul)}px rgba(244, 114, 182, ${(
-          0.5 +
+        color: palette.climaxCommentColor,
+        glow: `0 0 ${Math.round(24 * bloomMul)}px rgba(${palette.climaxGlowRgb}, ${(
+          0.54 +
           glowLevel * 0.3
-        ).toFixed(2)}), 0 0 ${Math.round(9 * bloomMul)}px rgba(255, 200, 130, ${(
-          0.22 * glowLevel
+        ).toFixed(2)}), 0 0 ${Math.round(10 * bloomMul)}px rgba(${palette.climaxGlowSecRgb}, ${(
+          0.26 * glowLevel
         ).toFixed(2)})`,
         italic: true,
       },
@@ -225,14 +400,14 @@ function tokenizeCode(code: string, glowLevel: number): SyntaxToken[] {
       (piece.startsWith("'") && piece.endsWith("'")) ||
       (piece.startsWith('`') && piece.endsWith('`'))
     ) {
-      // Warm yellow-amber glow + soft bloom on active lyric string
+      // Active lyric string styled by song-matched palette
       tokens.push({
         text: piece,
-        color: '#ffe49e',
-        glow: `0 0 ${Math.round(26 * bloomMul)}px rgba(255, 198, 92, ${(
+        color: palette.stringColor,
+        glow: `0 0 ${Math.round(26 * bloomMul)}px rgba(${palette.stringGlowRgb}, ${(
           0.54 +
           glowLevel * 0.3
-        ).toFixed(2)}), 0 0 ${Math.round(9 * bloomMul)}px rgba(255, 232, 168, ${(
+        ).toFixed(2)}), 0 0 ${Math.round(9 * bloomMul)}px rgba(${palette.stringInnerGlowRgb}, ${(
           0.38 +
           glowLevel * 0.16
         ).toFixed(2)})`,
@@ -296,21 +471,22 @@ function renderEmotionalText(
   baseGlow: string | undefined,
   activeStrength: number,
   dramaLevel: number,
-  isFinalClimax: boolean
+  isFinalClimax: boolean,
+  palette: ScenePalette
 ): React.ReactNode {
   if (activeStrength <= 0.35) return text;
   const parts = text.split(/([A-Za-z]+)/g);
   return parts.map((part, idx) => {
     if (!part) return null;
     if (EMOTIONAL_WORD_RE.test(part)) {
-      const accentColor = isFinalClimax ? '#ffc6e5' : '#fff5d1';
+      const accentColor = isFinalClimax ? palette.climaxWordColor : palette.emotionalWordColor;
       const accentGlow = isFinalClimax
-        ? `0 0 ${Math.round(34 + dramaLevel * 22)}px rgba(244, 114, 182, 0.92), 0 0 ${Math.round(
+        ? `0 0 ${Math.round(34 + dramaLevel * 22)}px rgba(${palette.climaxGlowRgb}, 0.94), 0 0 ${Math.round(
             14 + dramaLevel * 8
-          )}px rgba(255, 224, 240, 0.68)`
-        : `0 0 ${Math.round(32 + dramaLevel * 22)}px rgba(255, 196, 86, 0.88), 0 0 ${Math.round(
+          )}px rgba(${palette.emotionalWordInnerRgb}, 0.7)`
+        : `0 0 ${Math.round(32 + dramaLevel * 22)}px rgba(${palette.emotionalWordGlowRgb}, 0.9), 0 0 ${Math.round(
             12 + dramaLevel * 8
-          )}px rgba(255, 244, 200, 0.62)`;
+          )}px rgba(${palette.emotionalWordInnerRgb}, 0.64)`;
       return (
         <span
           key={idx}
@@ -342,6 +518,7 @@ function renderSlicedTokens(
   tokens: SyntaxToken[],
   maxChars: number,
   activeStrength: number,
+  palette: ScenePalette,
   dramaLevel = 0,
   isFinalClimax = false
 ): React.ReactNode[] {
@@ -376,7 +553,8 @@ function renderSlicedTokens(
               tok.glow,
               activeStrength,
               dramaLevel,
-              isFinalClimax
+              isFinalClimax,
+              palette
             )
           : slice}
       </span>
@@ -385,7 +563,11 @@ function renderSlicedTokens(
   return out;
 }
 
-function getLineCodeText(line: LyricLine, codeLang: CodeLanguage): {
+function getLineCodeText(
+  line: LyricLine,
+  codeLang: CodeLanguage,
+  isEnglish: boolean
+): {
   code: string;
   indent: number;
   errorHint?: string;
@@ -395,22 +577,23 @@ function getLineCodeText(line: LyricLine, codeLang: CodeLanguage): {
     return line.codeLine;
   }
   const safe = line.text.replace(/"/g, "'");
+  const varName = isEnglish ? 'feeling' : 'rasa';
   if (line.isVocalise) {
     return { code: codeLang === 'py' ? `# ${safe}` : `// ${safe}`, indent: 1 };
   }
   if (codeLang === 'php') {
-    return { code: `$rasa = "${safe}";`, indent: 1 };
+    return { code: `$${varName} = "${safe}";`, indent: 1 };
   }
   if (codeLang === 'py') {
-    return { code: `rasa = "${safe}"`, indent: 1 };
+    return { code: `${varName} = "${safe}"`, indent: 1 };
   }
   if (codeLang === 'tsx') {
-    return { code: `<Lirik text="${safe}" />`, indent: 1 };
+    return { code: isEnglish ? `<Lyric text="${safe}" />` : `<Lirik text="${safe}" />`, indent: 1 };
   }
-  return { code: `const rasa = "${safe}";`, indent: 1 };
+  return { code: `const ${varName} = "${safe}";`, indent: 1 };
 }
 
-const PREFIX_LEAD_SEC = 0.36;
+const PREFIX_LEAD_SEC = 0.18;
 
 function getLineAppearSec(line: LyricLine, fullCode: string): number {
   const openQuote = fullCode.indexOf('"');
@@ -594,11 +777,13 @@ export const CodeFlowScene: React.FC = () => {
   const totalSec = Math.max(4, song.durationSec);
   const songProgress = Math.min(1, Math.max(0, timeSec / totalSec));
 
-  const chrome = getLangChrome(song.codeLang, song.title, song.artist);
   const lyrics = song.lyrics;
+  const isEnglish = detectEnglishSong(song.title, song.artist, lyrics);
+  const palette = resolveScenePalette(song.title, song.artist, lyrics);
+  const chrome = getLangChrome(song.codeLang, song.title, song.artist, isEnglish);
   const codeEntries = lyrics.map((line) => ({
     line,
-    meta: getLineCodeText(line, song.codeLang),
+    meta: getLineCodeText(line, song.codeLang, isEnglish),
   }));
 
   const firstLyricStart = lyrics.length > 0 ? lyrics[0].start : 2.0;
@@ -660,11 +845,11 @@ export const CodeFlowScene: React.FC = () => {
     ) * outroGlowFade;
   const glowLevel = Math.min(1.15, (baseClimaxGlow * 0.78 + smoothMusicEnergy * 0.32) * outroGlowFade);
 
-  // Header types calmly right as the brand intro dissolves into the editor
-  const headerStartSec = Math.max(0.2, brandIntroDur - 0.55);
+  // Header finishes calmly right as the brand intro dissolves, leaving a clean breath before line 0
+  const headerStartSec = Math.max(0.15, brandIntroDur - 1.15);
   const headerEndSec = Math.max(
-    headerStartSec + 0.8,
-    Math.min(headerStartSec + 2.1, firstLyricStart - 0.4)
+    headerStartSec + 0.75,
+    Math.min(brandIntroDur + 0.35, firstLyricStart - 0.65)
   );
   const headerProgress = interpolate(timeSec, [headerStartSec, headerEndSec], [0, 1], {
     extrapolateLeft: 'clamp',
@@ -698,8 +883,8 @@ export const CodeFlowScene: React.FC = () => {
 
   for (let i = 0; i < codeEntries.length; i++) {
     const { line, meta } = codeEntries[i];
-    const transitionStart = Math.max(0, line.start - 0.36);
-    const transitionEnd = transitionStart + 0.52;
+    const transitionStart = Math.max(0, line.start - 0.24);
+    const transitionEnd = transitionStart + 0.64;
     if (timeSec < transitionStart) break;
 
     const glide = interpolate(timeSec, [transitionStart, transitionEnd], [0, 1], {
@@ -839,13 +1024,13 @@ export const CodeFlowScene: React.FC = () => {
   return (
     <AbsoluteFill
       style={{
-        backgroundColor: '#05060a',
+        backgroundColor: palette.bg,
         fontFamily: FONT_MONO,
         overflow: 'hidden',
         opacity: introOpacity,
       }}
     >
-      {/* FAR PARALLAX LAYER (0.18x): Teal Rim Light + Lower Depth Glow + Far Bokeh Dust */}
+      {/* FAR PARALLAX LAYER (0.18x): Rim Light + Volumetric Shaft + Lower Depth Glow + Far Bokeh Dust */}
       <AbsoluteFill
         style={{
           pointerEvents: 'none',
@@ -863,9 +1048,9 @@ export const CodeFlowScene: React.FC = () => {
             width: 960,
             height: 600,
             transform: 'translate(-50%, -30%)',
-            background: `radial-gradient(ellipse at center, rgba(32, 186, 218, ${tealRimAlpha.toFixed(
+            background: `radial-gradient(ellipse at center, rgba(${palette.rimPrimaryRgb}, ${tealRimAlpha.toFixed(
               3
-            )}) 0%, rgba(18, 102, 168, ${(tealRimAlpha * 0.45).toFixed(
+            )}) 0%, rgba(${palette.rimSecondaryRgb}, ${(tealRimAlpha * 0.48).toFixed(
               3
             )}) 44%, transparent 74%)`,
             filter: 'blur(90px)',
@@ -882,11 +1067,11 @@ export const CodeFlowScene: React.FC = () => {
             height: 2250,
             transform: 'translateX(-50%) rotate(-22deg)',
             background: `linear-gradient(180deg, rgba(${
-              isFinalNow ? '244, 114, 182' : '86, 198, 232'
-            }, ${((0.055 + smoothMusicEnergy * 0.065) * outroGlowFade).toFixed(
+              isFinalNow ? palette.shaftClimaxRgb : palette.shaftPrimaryRgb
+            }, ${((0.06 + smoothMusicEnergy * 0.068) * outroGlowFade).toFixed(
               3
-            )}) 0%, rgba(255, 192, 108, ${(
-              (0.035 + dramaLevel * 0.05) *
+            )}) 0%, rgba(${palette.shaftMidRgb}, ${(
+              (0.038 + dramaLevel * 0.052) *
               outroGlowFade
             ).toFixed(3)}) 48%, transparent 82%)`,
             filter: 'blur(68px)',
@@ -901,9 +1086,9 @@ export const CodeFlowScene: React.FC = () => {
             width: 1120,
             height: 640,
             transform: 'translate(-50%, -50%)',
-            background: `radial-gradient(ellipse at center, rgba(24, 68, 112, ${(
-              0.095 * outroGlowFade
-            ).toFixed(3)}) 0%, rgba(12, 22, 44, 0.04) 48%, transparent 78%)`,
+            background: `radial-gradient(ellipse at center, rgba(${palette.lowerDepthRgb}, ${(
+              0.11 * outroGlowFade
+            ).toFixed(3)}) 0%, rgba(${palette.vignetteRgb}, 0.04) 48%, transparent 78%)`,
             filter: 'blur(92px)',
           }}
         />
@@ -933,8 +1118,8 @@ export const CodeFlowScene: React.FC = () => {
                 height: size,
                 borderRadius: '50%',
                 backgroundColor: isWarm
-                  ? `rgba(255, 208, 128, ${alpha.toFixed(3)})`
-                  : `rgba(96, 208, 236, ${alpha.toFixed(3)})`,
+                  ? `rgba(${palette.bokehWarmRgb}, ${alpha.toFixed(3)})`
+                  : `rgba(${palette.bokehCoolRgb}, ${alpha.toFixed(3)})`,
                 filter: `blur(${blurPx.toFixed(1)}px)`,
               }}
             />
@@ -942,7 +1127,7 @@ export const CodeFlowScene: React.FC = () => {
         })}
       </AbsoluteFill>
 
-      {/* MID PARALLAX LAYER (0.42x): Warm Amber Active Glow + Mid Bokeh Dust */}
+      {/* MID PARALLAX LAYER (0.42x): Active Ambient Glow + Emotional Bloom + Mid Bokeh Dust */}
       <AbsoluteFill
         style={{
           pointerEvents: 'none',
@@ -960,9 +1145,9 @@ export const CodeFlowScene: React.FC = () => {
             width: 1020,
             height: 520,
             transform: 'translate(-50%, -50%)',
-            background: `radial-gradient(ellipse at center, rgba(255, 194, 88, ${amberGlowAlpha.toFixed(
+            background: `radial-gradient(ellipse at center, rgba(${palette.activeGlowRgb}, ${amberGlowAlpha.toFixed(
               3
-            )}) 0%, rgba(255, 138, 72, ${(amberGlowAlpha * 0.45).toFixed(
+            )}) 0%, rgba(${palette.activeGlowSecRgb}, ${(amberGlowAlpha * 0.45).toFixed(
               3
             )}) 44%, transparent 76%)`,
             filter: 'blur(82px)',
@@ -979,9 +1164,9 @@ export const CodeFlowScene: React.FC = () => {
               width: 1080,
               height: 560,
               transform: 'translate(-50%, -50%)',
-              background: `radial-gradient(ellipse at center, rgba(212, 48, 104, ${crimsonEmberAlpha.toFixed(
+              background: `radial-gradient(ellipse at center, rgba(${palette.emotionalBloomRgb}, ${crimsonEmberAlpha.toFixed(
                 3
-              )}) 0%, rgba(143, 11, 19, ${(crimsonEmberAlpha * 0.55).toFixed(
+              )}) 0%, rgba(${palette.emotionalBloomSecRgb}, ${(crimsonEmberAlpha * 0.55).toFixed(
                 3
               )}) 46%, transparent 74%)`,
               filter: 'blur(90px)',
@@ -1014,8 +1199,8 @@ export const CodeFlowScene: React.FC = () => {
                 height: size,
                 borderRadius: '50%',
                 backgroundColor: isWarm
-                  ? `rgba(255, 222, 154, ${alpha.toFixed(3)})`
-                  : `rgba(138, 224, 244, ${alpha.toFixed(3)})`,
+                  ? `rgba(${palette.bokehWarmRgb}, ${alpha.toFixed(3)})`
+                  : `rgba(${palette.bokehAccentRgb}, ${(alpha * 0.85).toFixed(3)})`,
                 filter: `blur(${blurPx.toFixed(1)}px)`,
               }}
             />
@@ -1186,7 +1371,7 @@ export const CodeFlowScene: React.FC = () => {
                 extrapolateLeft: 'clamp',
                 extrapolateRight: 'clamp',
               });
-              const headerTokens = tokenizeCode(chrome.headerCode, glowLevel);
+              const headerTokens = tokenizeCode(chrome.headerCode, glowLevel, palette);
               const isHeaderCursor = activeIdx === -1;
 
               return (
@@ -1198,10 +1383,10 @@ export const CodeFlowScene: React.FC = () => {
                     position: 'relative',
                     paddingLeft: 18,
                     marginLeft: -18,
-                    backgroundColor: `rgba(18, 38, 72, ${(activeStrength * 0.42).toFixed(3)})`,
-                    borderTop: `1px solid rgba(96, 165, 250, ${(activeStrength * 0.22).toFixed(3)})`,
-                    borderBottom: `1px solid rgba(255, 200, 110, ${(activeStrength * 0.16).toFixed(3)})`,
-                    borderLeft: `4px solid rgba(255, 212, 128, ${(activeStrength * 0.85).toFixed(3)})`,
+                    backgroundColor: `rgba(${palette.bandBgRgb}, ${(activeStrength * 0.44).toFixed(3)})`,
+                    borderTop: `1px solid rgba(${palette.bandTopEdgeRgb}, ${(activeStrength * 0.24).toFixed(3)})`,
+                    borderBottom: `1px solid rgba(${palette.bandBotEdgeRgb}, ${(activeStrength * 0.18).toFixed(3)})`,
+                    borderLeft: `4px solid rgba(${palette.bandLeftAccentRgb}, ${(activeStrength * 0.85).toFixed(3)})`,
                     opacity: rowOpacity,
                     filter: dofBlur > 0.12 ? `blur(${dofBlur.toFixed(2)}px)` : 'none',
                   }}
@@ -1217,18 +1402,18 @@ export const CodeFlowScene: React.FC = () => {
                     02
                   </span>
                   <div style={{ fontSize: FONT_SIZE, lineHeight: 1.2, whiteSpace: 'nowrap' }}>
-                    {renderSlicedTokens(headerTokens, headerRevealed, activeStrength, 0, false)}
+                    {renderSlicedTokens(headerTokens, headerRevealed, activeStrength, palette, 0, false)}
                     {isHeaderCursor && (
                       <span
                         style={{
                           display: 'inline-block',
                           width: 4.5,
                           height: '1.14em',
-                          backgroundColor: '#fff9e6',
+                          backgroundColor: palette.caretColor,
                           marginLeft: 2,
                           verticalAlign: '-0.16em',
                           boxShadow:
-                            '0 0 18px 4px rgba(255,212,118,0.92), 0 0 42px 9px rgba(255,164,76,0.48)',
+                            `0 0 18px 4px rgba(${palette.caretGlowRgb},0.92), 0 0 42px 9px rgba(${palette.caretOuterGlowRgb},0.48)`,
                           opacity: headerProgress < 1 ? 1 : caretBreathOpacity,
                         }}
                       />
@@ -1264,7 +1449,7 @@ export const CodeFlowScene: React.FC = () => {
               );
 
               const fullCode = meta.code;
-              const tokens = tokenizeCode(fullCode, glowLevel);
+              const tokens = tokenizeCode(fullCode, glowLevel, palette);
               const autoCloseGhost = isActive
                 ? getAutoCloseGhost(fullCode, revealedChars)
                 : '';
@@ -1321,13 +1506,13 @@ export const CodeFlowScene: React.FC = () => {
                     position: 'relative',
                     paddingLeft: 18,
                     marginLeft: -18,
-                    backgroundColor: `rgba(16, 36, 68, ${bandAlpha.toFixed(3)})`,
-                    borderTop: `1px solid rgba(96, 178, 255, ${topEdgeAlpha.toFixed(3)})`,
-                    borderBottom: `1px solid rgba(255, 202, 112, ${botEdgeAlpha.toFixed(3)})`,
-                    borderLeft: `4px solid rgba(255, 212, 128, ${leftAccentAlpha.toFixed(3)})`,
+                    backgroundColor: `rgba(${palette.bandBgRgb}, ${bandAlpha.toFixed(3)})`,
+                    borderTop: `1px solid rgba(${palette.bandTopEdgeRgb}, ${topEdgeAlpha.toFixed(3)})`,
+                    borderBottom: `1px solid rgba(${palette.bandBotEdgeRgb}, ${botEdgeAlpha.toFixed(3)})`,
+                    borderLeft: `4px solid rgba(${palette.bandLeftAccentRgb}, ${leftAccentAlpha.toFixed(3)})`,
                     boxShadow:
                       activeStrength > 0.4
-                        ? `0 0 ${Math.round(44 + glowLevel * 28)}px rgba(255, 190, 90, ${(
+                        ? `0 0 ${Math.round(44 + glowLevel * 28)}px rgba(${palette.bandShadowRgb}, ${(
                             0.08 * outroGlowFade +
                             glowLevel * 0.08
                           ).toFixed(3)})`
@@ -1366,6 +1551,7 @@ export const CodeFlowScene: React.FC = () => {
                         tokens,
                         revealedChars,
                         activeStrength * outroGlowFade,
+                        palette,
                         dramaLevel,
                         isFinalLine
                       )}
@@ -1376,22 +1562,22 @@ export const CodeFlowScene: React.FC = () => {
                             display: 'inline-block',
                             width: 4.5,
                             height: '1.14em',
-                            backgroundColor: isFinalLine ? '#ffe4f2' : '#fff9e6',
+                            backgroundColor: isFinalLine ? palette.caretFinalColor : palette.caretColor,
                             marginLeft: 2,
                             verticalAlign: '-0.16em',
                             boxShadow: isFinalLine
-                              ? `0 0 ${Math.round(20 * outroGlowFade)}px 4px rgba(244, 114, 182, ${(
+                              ? `0 0 ${Math.round(20 * outroGlowFade)}px 4px rgba(${palette.climaxGlowRgb}, ${(
                                   0.92 * outroGlowFade
                                 ).toFixed(2)}), 0 0 ${Math.round(
                                   48 * outroGlowFade
-                                )}px 10px rgba(255, 180, 110, ${(0.45 * outroGlowFade).toFixed(2)})`
+                                )}px 10px rgba(${palette.climaxGlowSecRgb}, ${(0.45 * outroGlowFade).toFixed(2)})`
                               : `0 0 ${Math.round(
                                   18 + glowLevel * 12
-                                )}px 4px rgba(255, 212, 118, ${(0.9 * outroGlowFade).toFixed(
+                                )}px 4px rgba(${palette.caretGlowRgb}, ${(0.9 * outroGlowFade).toFixed(
                                   2
                                 )}), 0 0 ${Math.round(
                                   44 + glowLevel * 22
-                                )}px 10px rgba(255, 162, 74, ${(
+                                )}px 10px rgba(${palette.caretOuterGlowRgb}, ${(
                                   (0.42 + glowLevel * 0.2) *
                                   outroGlowFade
                                 ).toFixed(2)})`,
@@ -1401,7 +1587,7 @@ export const CodeFlowScene: React.FC = () => {
                       )}
 
                       {autoCloseGhost && (
-                        <span style={{ color: 'rgba(255, 224, 150, 0.3)' }}>
+                        <span style={{ color: `rgba(${palette.stringInnerGlowRgb}, 0.3)` }}>
                           {autoCloseGhost}
                         </span>
                       )}
@@ -1429,7 +1615,7 @@ export const CodeFlowScene: React.FC = () => {
                           userSelect: 'none',
                         }}
                       >
-                        {renderSlicedTokens(tokens, revealedChars, 0, 0, false)}
+                        {renderSlicedTokens(tokens, revealedChars, 0, palette, 0, false)}
                       </div>
                     )}
 
@@ -1555,9 +1741,7 @@ export const CodeFlowScene: React.FC = () => {
             right: '4%',
             top: 10,
             height: 24,
-            background: isFinalNow
-              ? 'linear-gradient(90deg, transparent 0%, rgba(244,114,182,0.16) 30%, rgba(255,214,236,0.44) 64%, rgba(244,114,182,0.14) 88%, transparent 100%)'
-              : 'linear-gradient(90deg, transparent 0%, rgba(255,186,88,0.14) 30%, rgba(255,232,164,0.42) 64%, rgba(96,192,255,0.14) 88%, transparent 100%)',
+            background: isFinalNow ? palette.flareWideClimax : palette.flareWideNormal,
             filter: 'blur(12px)',
           }}
         />
@@ -1569,9 +1753,7 @@ export const CodeFlowScene: React.FC = () => {
             right: '10%',
             top: 20,
             height: 3,
-            background: isFinalNow
-              ? 'linear-gradient(90deg, transparent 0%, rgba(244,114,182,0.35) 38%, rgba(255,240,248,0.85) 64%, rgba(244,114,182,0.28) 84%, transparent 100%)'
-              : 'linear-gradient(90deg, transparent 0%, rgba(255,196,92,0.3) 38%, rgba(255,248,220,0.8) 64%, rgba(255,196,92,0.22) 84%, transparent 100%)',
+            background: isFinalNow ? palette.flareCoreClimax : palette.flareCoreNormal,
             filter: 'blur(1.5px)',
           }}
         />
@@ -1604,10 +1786,10 @@ export const CodeFlowScene: React.FC = () => {
           const y = seedY + Math.cos(timeSec * (freq * 0.85) + i * 1.7) * driftAmpY;
           const color =
             i % 3 === 0
-              ? `rgba(255, 198, 108, ${alpha.toFixed(3)})`
+              ? `rgba(${palette.bokehWarmRgb}, ${alpha.toFixed(3)})`
               : i % 3 === 1
-                ? `rgba(236, 72, 153, ${(alpha * (0.55 + dramaLevel * 0.65)).toFixed(3)})`
-                : `rgba(56, 189, 248, ${(alpha * 0.85).toFixed(3)})`;
+                ? `rgba(${palette.bokehAccentRgb}, ${(alpha * (0.55 + dramaLevel * 0.65)).toFixed(3)})`
+                : `rgba(${palette.bokehCoolRgb}, ${(alpha * 0.85).toFixed(3)})`;
           return (
             <div
               key={`fore-${i}`}
@@ -1634,7 +1816,7 @@ export const CodeFlowScene: React.FC = () => {
           top: 0,
           bottom: 0,
           width: 110,
-          background: 'linear-gradient(90deg, rgba(5,6,10,0.86) 0%, rgba(5,6,10,0) 100%)',
+          background: `linear-gradient(90deg, rgba(${palette.vignetteRgb},0.88) 0%, rgba(${palette.vignetteRgb},0) 100%)`,
           backdropFilter: 'blur(2.5px)',
           WebkitBackdropFilter: 'blur(2.5px)',
           pointerEvents: 'none',
@@ -1648,7 +1830,7 @@ export const CodeFlowScene: React.FC = () => {
           top: 0,
           bottom: 0,
           width: 110,
-          background: 'linear-gradient(270deg, rgba(5,6,10,0.86) 0%, rgba(5,6,10,0) 100%)',
+          background: `linear-gradient(270deg, rgba(${palette.vignetteRgb},0.88) 0%, rgba(${palette.vignetteRgb},0) 100%)`,
           backdropFilter: 'blur(2.5px)',
           WebkitBackdropFilter: 'blur(2.5px)',
           pointerEvents: 'none',
@@ -1659,7 +1841,7 @@ export const CodeFlowScene: React.FC = () => {
       {/* Dynamic Spotlight Optical Cinema Vignette (tightens inward during climax!) */}
       <AbsoluteFill
         style={{
-          background: `radial-gradient(ellipse 78% 64% at 54% 53%, rgba(5,6,10,0) ${vigInnerStop}%, rgba(5,6,10,${vigMidAlpha}) 70%, rgba(1,2,5,${vigOuterAlpha}) 100%)`,
+          background: `radial-gradient(ellipse 78% 64% at 54% 53%, rgba(${palette.vignetteRgb},0) ${vigInnerStop}%, rgba(${palette.vignetteRgb},${vigMidAlpha}) 70%, rgba(${palette.vignetteOuterRgb},${vigOuterAlpha}) 100%)`,
           pointerEvents: 'none',
           zIndex: 30,
         }}
@@ -1671,7 +1853,7 @@ export const CodeFlowScene: React.FC = () => {
           pointerEvents: 'none',
           zIndex: 32,
           boxShadow:
-            'inset 18px 0 48px rgba(34, 211, 238, 0.07), inset -18px 0 48px rgba(244, 63, 94, 0.075), inset 0 16px 40px rgba(56, 189, 248, 0.05), inset 0 -16px 40px rgba(251, 146, 60, 0.055)',
+            `inset 18px 0 48px rgba(${palette.edgeAberrationLeftRgb}, 0.08), inset -18px 0 48px rgba(${palette.edgeAberrationRightRgb}, 0.085), inset 0 16px 40px rgba(${palette.rimPrimaryRgb}, 0.055), inset 0 -16px 40px rgba(${palette.emotionalBloomRgb}, 0.055)`,
         }}
       />
 

@@ -21,6 +21,10 @@ const EASE_GLIDE = Easing.bezier(0.12, 0.92, 0.24, 1);
 
 export function getBrandIntroDurationSec(firstLyricStart: number): number {
   if (firstLyricStart <= 0) return 3.2;
+  // For songs whose vocals enter early (< 5s), finish intro cleanly ~1.05s before first vocal
+  if (firstLyricStart < 5.0) {
+    return Math.max(1.85, Math.min(2.25, firstLyricStart - 1.05));
+  }
   return Math.max(2.35, Math.min(3.4, firstLyricStart - 0.55));
 }
 
@@ -30,12 +34,15 @@ interface BrandLogoIntroProps {
 
 /**
  * 1:1 frame-accurate Remotion port of `intrance-z-ysrnh-1b-trace-fill.svg`.
- * Driven deterministically by `useCurrentFrame()` so 30fps renders never freeze.
+ * Driven deterministically by `useCurrentFrame()` so 60fps renders never freeze.
  */
 export const BrandLogoIntro: React.FC<BrandLogoIntroProps> = ({ durationSec }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const t = frame / fps;
+  const realT = frame / fps;
+  // Slightly tighten trace/wordmark tempo when intro window is compact so it holds cleanly before exit
+  const animSpeed = durationSec < 2.6 ? 1.32 : 1.0;
+  const t = realT * animSpeed;
 
   // 1. Trace stroke 1 (cream half): draw 0.06s -> 0.84s, fade 0.96s -> 1.24s
   const stroke1Offset = interpolate(t, [0.06, 0.84], [295, 0], {
@@ -86,16 +93,16 @@ export const BrandLogoIntro: React.FC<BrandLogoIntroProps> = ({ durationSec }) =
     easing: EASE_WIPE,
   });
 
-  // 5. Smooth cinematic exit dissolve into the code editor
-  const exitStart = Math.max(2.0, durationSec - 0.65);
-  const exitProgress = interpolate(t, [exitStart, durationSec], [0, 1], {
+  // 5. Smooth cinematic exit dissolve into the code editor (uses real seconds)
+  const exitStart = Math.max(1.45, durationSec - 0.58);
+  const exitProgress = interpolate(realT, [exitStart, durationSec], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: Easing.inOut(Easing.cubic),
   });
   const containerOpacity = 1 - exitProgress;
   const logoScale =
-    interpolate(t, [0, durationSec], [0.97, 1.03], {
+    interpolate(realT, [0, durationSec], [0.97, 1.03], {
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
       easing: Easing.out(Easing.sin),
@@ -105,7 +112,7 @@ export const BrandLogoIntro: React.FC<BrandLogoIntroProps> = ({ durationSec }) =
 
   // Ambient glow intensifies as the fill wipes in, then fades with exit
   const glowAlpha =
-    interpolate(t, [0.2, 1.35, exitStart, durationSec], [0.05, 0.2, 0.16, 0], {
+    interpolate(realT, [0.18, Math.min(1.2, exitStart - 0.1), exitStart, durationSec], [0.05, 0.2, 0.16, 0], {
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     });
