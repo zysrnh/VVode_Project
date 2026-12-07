@@ -52,7 +52,7 @@ const KEYWORDS = new Set([
 ]);
 
 const EMOTIONAL_WORD_RE =
-  /^(hidup|mati|tanpamu|untukmu|segila|sebodoh|mengerti|kusadari|cinta|pergi|hilang|sendiri|sakiti)$/i;
+  /^(hidup|mati|tanpamu|untukmu|segila|sebodoh|mengerti|kusadari|cinta|pergi|hilang|sendiri|sakiti|poison|doubt|toxins|bloodstream|medication|love|cure|never|enough|heart|anymore|broken|hurt|pain|alone|cry|bleed)$/i;
 
 // Extreme Close-Up Virtual Editor Metrics (JetBrains Mono 50px)
 const FONT_SIZE = 50;
@@ -581,7 +581,9 @@ function getAutoCloseGhost(fullCode: string, revealedChars: number): string {
 
 function isEmotionalLine(text: string, errorHint?: string): boolean {
   if (errorHint) return true;
-  return /\b(mati|tanpamu|hidup|segila|sebodoh)\b/i.test(text);
+  return /\b(mati|tanpamu|hidup|segila|sebodoh|poison|doubt|toxins|bloodstream|medication|love|cure|never|enough|heart|anymore)\b/i.test(
+    text
+  );
 }
 
 export const CodeFlowScene: React.FC = () => {
@@ -765,10 +767,10 @@ export const CodeFlowScene: React.FC = () => {
     }
   }
 
-  // Mid-song emotional climax surge ("Aku mati tanpamu" / emotional peaks)
+  // Mid-song emotional climax surge
   let midClimaxBoost = 0;
   for (let i = 0; i < codeEntries.length - 1; i++) {
-    if (/mati tanpamu/i.test(codeEntries[i].line.text)) {
+    if (/(mati tanpamu|full of poison|toxins in my bloodstream|love feels anymore)/i.test(codeEntries[i].line.text)) {
       const l = codeEntries[i].line;
       const inPeak = interpolate(
         timeSec,

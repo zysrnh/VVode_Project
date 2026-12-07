@@ -1,1 +1,13 @@
-# Menggunakan lyrics.lrc
+# Optional lyrics file for VideoVode (lines starting with # are ignored)
+#
+# Priority order:
+#   1. public/audio/lyrics.lrc  -> synced timestamps [mm:ss.xx] Lyric text
+#      (works with full-song .lrc even for 30s clips; auto-detects clipStartSec or set it in src/overrides.json)
+#   2. public/audio/lyrics.txt  -> plain lines (one lyric line per line), aligned with Whisper timestamps
+#   3. No lyric file            -> automatic Whisper transcription using overrides.language (default "id")
+#
+# Example lyrics.txt:
+# Tak pernah ku mengerti
+# Aku segila ini
+# Aku hidup untukmu
+# Aku mati tanpamu
