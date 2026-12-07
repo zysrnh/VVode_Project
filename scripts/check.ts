@@ -9,7 +9,7 @@ const SONG_PATH = path.join(ROOT_DIR, 'src', 'generated', 'song.json');
 const LYRICS_PATH = path.join(ROOT_DIR, 'src', 'generated', 'lyrics.json');
 const OVERRIDES_PATH = path.join(ROOT_DIR, 'src', 'overrides.json');
 const CHECK_DIR = path.join(ROOT_DIR, 'out', 'check');
-const FPS = 30;
+const FPS = 60;
 
 function main(): void {
   if (!fs.existsSync(PLAN_PATH) || !fs.existsSync(SONG_PATH)) {

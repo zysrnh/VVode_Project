@@ -5,7 +5,7 @@ import { SongComposition } from './Composition';
 import { waitForFonts } from './fonts';
 import { getSongDataSync } from './hooks/useSong';
 
-const FPS = 30;
+const FPS = 60;
 
 export const RemotionRoot: React.FC = () => {
   return (

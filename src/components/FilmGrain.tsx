@@ -1,5 +1,5 @@
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
 
 interface FilmGrainProps {
   energy: number;
@@ -13,8 +13,9 @@ export const FilmGrain: React.FC<FilmGrainProps> = ({
   grainOpacity = 0.055,
 }) => {
   const frame = useCurrentFrame();
-  // Step seed every 2 frames for subtle cinema film texture (fully deterministic)
-  const seed = (Math.floor(frame / 2) % 97) + 1;
+  const { fps } = useVideoConfig();
+  // Step seed at ~15Hz cinema film texture regardless of 30fps or 60fps render
+  const seed = (Math.floor((frame / Math.max(1, fps)) * 15) % 97) + 1;
   // Audio-reactive vignette pulse +-3%
   const vignetteStrength = dark
     ? Math.max(0.28, Math.min(0.65, 0.44 + (energy - 0.5) * 0.06))

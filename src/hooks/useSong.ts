@@ -105,7 +105,8 @@ export function getSongDataSync(): SongHookValue {
   const analysis = audio ?? EMPTY_ANALYSIS;
   const resolvedLyrics = lyrics ?? [];
   const resolvedScenes = plan ?? [];
-  const fps = analysis.fps || 30;
+  const analysisFps = analysis.fps || 30;
+  const fps = 60;
 
   // Overrides always win over everything else
   const title = overrides.title?.trim() || baseSong.title || 'Untitled';
@@ -131,17 +132,16 @@ export function getSongDataSync(): SongHookValue {
   const beats = analysis.beats ?? [];
 
   const energy = (frame: number): number => {
-    const clampedFrame = Math.max(0, Math.round(frame));
+    const timeSec = Math.max(0, frame) / fps;
     if (perFrameEnergy.length > 0) {
-      const idx = Math.min(perFrameEnergy.length - 1, clampedFrame);
+      const idx = Math.min(perFrameEnergy.length - 1, Math.round(timeSec * analysisFps));
       return perFrameEnergy[idx] ?? 0.35;
     }
     if (perSecondEnergy.length > 0) {
-      const secIdx = Math.min(perSecondEnergy.length - 1, Math.floor(clampedFrame / fps));
+      const secIdx = Math.min(perSecondEnergy.length - 1, Math.floor(timeSec));
       return perSecondEnergy[secIdx] ?? 0.35;
     }
     // Gentle deterministic fallback sine wave
-    const timeSec = clampedFrame / fps;
     return 0.4 + 0.25 * Math.sin(timeSec * Math.PI * 2);
   };
 
