@@ -410,19 +410,29 @@ function getLineCodeText(line: LyricLine, codeLang: CodeLanguage): {
   return { code: `const rasa = "${safe}";`, indent: 1 };
 }
 
+const PREFIX_LEAD_SEC = 0.36;
+
+function getLineAppearSec(line: LyricLine, fullCode: string): number {
+  const openQuote = fullCode.indexOf('"');
+  const closeQuote = fullCode.lastIndexOf('"');
+  const hasQuotedLyric =
+    openQuote >= 0 && closeQuote > openQuote + 1 && line.words && line.words.length > 0;
+  return hasQuotedLyric ? Math.max(0, line.start - PREFIX_LEAD_SEC) : line.start;
+}
+
 /**
- * Natural per-character typing cadence synced to vocal timestamps:
- * - Starts at line.start, ends cleanly at line.end (preserving breath pauses between lines).
- * - Non-linear human cadence per character (slight micro-variation, never robotic linear).
- * - Emotional words ("hidup", "mati", "tanpamu", etc.) hold slightly longer for dramatic weight.
+ * Calm, natural per-character typing cadence synced to vocal timestamps:
+ * - Balanced near-linear / gentle ease-in-out curve (no frantic burst at the start of words).
+ * - Code prefix types calmly during the 0.36s lead-in glide so the opening quote is ready
+ *   right when the vocal begins at `line.start`.
+ * - Sustained tail uses available breath room (+0.42s..+0.52s) so long final syllables linger naturally.
  */
 function mapNaturalCharProgress(u: number, seed: number, emotional: boolean): number {
   const clamped = Math.max(0, Math.min(1, u));
-  // Subtle organic human typing wave (monotonically increasing!)
   const baseCurve = emotional
-    ? Easing.bezier(0.16, 0.6, 0.24, 1.0)(clamped)
-    : Easing.bezier(0.24, 0.68, 0.34, 1.0)(clamped);
-  const ripple = Math.sin(clamped * Math.PI * 3 + seed) * 0.032 * Math.sin(clamped * Math.PI);
+    ? Easing.bezier(0.45, 0.14, 0.55, 0.86)(clamped)
+    : Easing.bezier(0.36, 0.26, 0.64, 0.74)(clamped);
+  const ripple = Math.sin(clamped * Math.PI * 3 + seed) * 0.014 * Math.sin(clamped * Math.PI);
   return Math.max(0, Math.min(1, baseCurve + ripple));
 }
 
@@ -430,12 +440,24 @@ function computeVocalSyncedReveal(
   line: LyricLine,
   fullCode: string,
   timeSec: number,
-  isClimaxLine: boolean
+  isClimaxLine: boolean,
+  nextLineStart: number | null
 ): { revealedChars: number; smoothCharPos: number; progress: number; isTypingNow: boolean } {
   const start = line.start;
-  const end = Math.max(start + 0.35, line.end);
+  const rawEnd = Math.max(start + 0.5, line.end);
+  const extraTail = isClimaxLine ? 0.52 : 0.42;
+  const maxSafeEnd =
+    nextLineStart !== null ? Math.max(rawEnd, nextLineStart - PREFIX_LEAD_SEC - 0.12) : rawEnd + extraTail;
+  const end = Math.min(maxSafeEnd, rawEnd + extraTail);
 
-  if (timeSec < start) {
+  const openQuote = fullCode.indexOf('"');
+  const closeQuote = fullCode.lastIndexOf('"');
+  const hasQuotedLyric =
+    openQuote >= 0 && closeQuote > openQuote + 1 && line.words && line.words.length > 0;
+
+  const appearSec = hasQuotedLyric ? Math.max(0, start - PREFIX_LEAD_SEC) : start;
+
+  if (timeSec < appearSec) {
     return { revealedChars: 0, smoothCharPos: 0, progress: 0, isTypingNow: false };
   }
   if (timeSec >= end) {
@@ -447,27 +469,18 @@ function computeVocalSyncedReveal(
     };
   }
 
-  const lineDur = end - start;
-  const elapsed = timeSec - start;
+  const lineDur = Math.max(0.35, end - start);
   const seed = (line.start * 7.3) % 6.28;
-
-  const openQuote = fullCode.indexOf('"');
-  const closeQuote = fullCode.lastIndexOf('"');
-  const hasQuotedLyric =
-    openQuote >= 0 && closeQuote > openQuote + 1 && line.words && line.words.length > 0;
 
   if (hasQuotedLyric) {
     const prefixEndChar = openQuote + 1;
     const suffixStartChar = closeQuote;
     const innerText = fullCode.slice(prefixEndChar, suffixStartChar);
 
-    const prefixDur = Math.min(0.24, lineDur * 0.14);
-    const suffixDur = Math.min(0.14, lineDur * 0.08);
-    const innerStartSec = start + prefixDur;
-    const innerEndSec = Math.max(innerStartSec + 0.15, end - suffixDur);
-
-    if (timeSec < innerStartSec) {
-      const p = mapNaturalCharProgress(elapsed / Math.max(0.05, prefixDur), seed, false);
+    // Code prefix (e.g. `const mengerti = "`) glides in calmly BEFORE the vocal starts
+    if (timeSec < start) {
+      const leadDur = Math.max(0.08, start - appearSec);
+      const p = Easing.inOut(Easing.cubic)((timeSec - appearSec) / leadDur);
       const pos = Math.max(1, p * prefixEndChar);
       return {
         revealedChars: Math.max(1, Math.round(pos)),
@@ -476,6 +489,10 @@ function computeVocalSyncedReveal(
         isTypingNow: true,
       };
     }
+
+    const suffixDur = Math.min(0.18, lineDur * 0.08);
+    const innerStartSec = start;
+    const innerEndSec = Math.max(innerStartSec + 0.25, end - suffixDur);
 
     if (timeSec >= innerEndSec) {
       const p = (timeSec - innerEndSec) / Math.max(0.05, end - innerEndSec);
@@ -491,7 +508,7 @@ function computeVocalSyncedReveal(
 
     const words = line.words;
     const wFirstStart = words[0].start;
-    const wLastEnd = Math.max(wFirstStart + 0.15, words[words.length - 1].end);
+    const wLastEnd = Math.max(wFirstStart + 0.2, words[words.length - 1].end);
     const wSpan = wLastEnd - wFirstStart;
     const innerSpan = innerEndSec - innerStartSec;
 
@@ -530,14 +547,15 @@ function computeVocalSyncedReveal(
 
     const smoothPos = Math.min(suffixStartChar, prefixEndChar + innerPos);
     return {
-      revealedChars: Math.max(1, Math.ceil(smoothPos)),
-      smoothCharPos: Math.max(1, smoothPos),
+      revealedChars: Math.max(prefixEndChar, Math.ceil(smoothPos)),
+      smoothCharPos: Math.max(prefixEndChar, smoothPos),
       progress: smoothPos / fullCode.length,
       isTypingNow: true,
     };
   }
 
-  // Non-quoted comment lines (e.g. "// Aku mati tanpamu")
+  // Non-quoted comment lines (e.g. "// Aku mati tanpamu"): slow, heavy, deliberate cadence
+  const elapsed = timeSec - start;
   const rawProg = Math.max(0, Math.min(1, elapsed / lineDur));
   const natural = mapNaturalCharProgress(rawProg, seed, isClimaxLine);
   const smoothPos = Math.max(1, natural * fullCode.length);
@@ -654,10 +672,11 @@ export const CodeFlowScene: React.FC = () => {
   const headerSmoothPos = headerProgress * chrome.headerCode.length;
   const headerRevealed = Math.floor(headerSmoothPos);
 
-  // Currently active lyric index
+  // Currently active lyric index (switches smoothly as the line's prefix lead-in starts)
   let activeIdx = -1;
-  for (let i = 0; i < lyrics.length; i++) {
-    if (timeSec >= lyrics[i].start) {
+  for (let i = 0; i < codeEntries.length; i++) {
+    const appearSec = getLineAppearSec(codeEntries[i].line, codeEntries[i].meta.code);
+    if (timeSec >= appearSec) {
       activeIdx = i;
     }
   }
@@ -695,7 +714,14 @@ export const CodeFlowScene: React.FC = () => {
     const rowIndex = i + 2;
     const isFinal = i === lastIdx;
     const isClimax = isFinal || isEmotionalLine(line.text, meta.errorHint);
-    const { smoothCharPos } = computeVocalSyncedReveal(line, meta.code, timeSec, isClimax);
+    const nextStart = i < codeEntries.length - 1 ? codeEntries[i + 1].line.start : totalSec - 0.5;
+    const { smoothCharPos } = computeVocalSyncedReveal(
+      line,
+      meta.code,
+      timeSec,
+      isClimax,
+      nextStart
+    );
 
     const indentPx = Math.min(2, meta.indent) * INDENT_STEP;
     const lineStartX = EDITOR_PAD_LEFT + GUTTER_W + indentPx;
@@ -1215,7 +1241,8 @@ export const CodeFlowScene: React.FC = () => {
               const { line, meta } = entry;
               const rowIndex = idx + 2;
               const rowNum = String(rowIndex + 1).padStart(2, '0');
-              const isFuture = timeSec < line.start;
+              const appearSec = getLineAppearSec(line, meta.code);
+              const isFuture = timeSec < appearSec;
               const isActive = idx === activeIdx;
               const isFinalLine = idx === lastIdx;
 
@@ -1224,11 +1251,14 @@ export const CodeFlowScene: React.FC = () => {
               }
 
               const emotional = isFinalLine || isEmotionalLine(line.text, meta.errorHint);
+              const nextStart =
+                idx < codeEntries.length - 1 ? codeEntries[idx + 1].line.start : totalSec - 0.5;
               const { revealedChars, progress, isTypingNow } = computeVocalSyncedReveal(
                 line,
                 meta.code,
                 timeSec,
-                emotional
+                emotional,
+                nextStart
               );
 
               const fullCode = meta.code;
