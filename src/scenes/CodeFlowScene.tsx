@@ -69,6 +69,7 @@ const ANCHOR_Y = 1040;
 
 const BOKEH_FAR_COUNT = 16;
 const BOKEH_MID_COUNT = 14;
+const BOKEH_FORE_COUNT = 7;
 
 function slugCamel(title: string): string {
   const words = title
@@ -289,15 +290,65 @@ function tokenizeCode(code: string, glowLevel: number): SyntaxToken[] {
   return tokens;
 }
 
+function renderEmotionalText(
+  text: string,
+  baseColor: string,
+  baseGlow: string | undefined,
+  activeStrength: number,
+  dramaLevel: number,
+  isFinalClimax: boolean
+): React.ReactNode {
+  if (activeStrength <= 0.35) return text;
+  const parts = text.split(/([A-Za-z]+)/g);
+  return parts.map((part, idx) => {
+    if (!part) return null;
+    if (EMOTIONAL_WORD_RE.test(part)) {
+      const accentColor = isFinalClimax ? '#ffc6e5' : '#fff5d1';
+      const accentGlow = isFinalClimax
+        ? `0 0 ${Math.round(34 + dramaLevel * 22)}px rgba(244, 114, 182, 0.92), 0 0 ${Math.round(
+            14 + dramaLevel * 8
+          )}px rgba(255, 224, 240, 0.68)`
+        : `0 0 ${Math.round(32 + dramaLevel * 22)}px rgba(255, 196, 86, 0.88), 0 0 ${Math.round(
+            12 + dramaLevel * 8
+          )}px rgba(255, 244, 200, 0.62)`;
+      return (
+        <span
+          key={idx}
+          style={{
+            color: accentColor,
+            fontWeight: 700,
+            textShadow: accentGlow,
+          }}
+        >
+          {part}
+        </span>
+      );
+    }
+    return (
+      <span
+        key={idx}
+        style={{
+          color: baseColor,
+          textShadow: baseGlow ?? 'none',
+        }}
+      >
+        {part}
+      </span>
+    );
+  });
+}
+
 function renderSlicedTokens(
   tokens: SyntaxToken[],
   maxChars: number,
   activeStrength: number,
-  hasErrorSquiggle: boolean
+  dramaLevel = 0,
+  isFinalClimax = false
 ): React.ReactNode[] {
   let remaining = maxChars;
   const out: React.ReactNode[] = [];
-  let squiggleApplied = false;
+  // During high drama, slightly dim surrounding non-lyric syntax so the lyric string commands spotlight
+  const syntaxDim = activeStrength > 0.35 ? 1 - dramaLevel * 0.3 : 1;
 
   for (let i = 0; i < tokens.length; i++) {
     if (remaining <= 0) break;
@@ -305,9 +356,7 @@ function renderSlicedTokens(
     const slice = tok.text.slice(0, remaining);
     remaining -= slice.length;
 
-    const showSquiggle =
-      hasErrorSquiggle && !squiggleApplied && tok.isString && slice.length >= 3;
-    if (showSquiggle) squiggleApplied = true;
+    const isLyricHighlight = Boolean(tok.isString || tok.italic);
 
     out.push(
       <span
@@ -316,14 +365,20 @@ function renderSlicedTokens(
           color: tok.color,
           fontStyle: tok.italic ? 'italic' : 'normal',
           fontWeight: tok.isString ? 600 : tok.isKeyword ? 600 : 500,
+          opacity: isLyricHighlight ? 1 : syntaxDim,
           textShadow: activeStrength > 0.35 && tok.glow ? tok.glow : 'none',
-          textDecorationLine: showSquiggle ? 'underline' : 'none',
-          textDecorationStyle: showSquiggle ? 'wavy' : 'solid',
-          textDecorationColor: showSquiggle ? 'rgba(239, 68, 68, 0.88)' : 'transparent',
-          textUnderlineOffset: showSquiggle ? '9px' : undefined,
         }}
       >
-        {slice}
+        {isLyricHighlight
+          ? renderEmotionalText(
+              slice,
+              tok.color,
+              tok.glow,
+              activeStrength,
+              dramaLevel,
+              isFinalClimax
+            )
+          : slice}
       </span>
     );
   }
@@ -548,14 +603,42 @@ export const CodeFlowScene: React.FC = () => {
   });
   const outroGlowFade = 1 - outroBlackOpacity;
 
-  // Smooth emotional glow envelope (rises at emotional climax moments, dims down softly in outro)
+  // Smooth low-pass audio energy (9-tap window ±0.4s -> zero jitter, pure organic music swell)
+  let energySum = 0;
+  const tapStep = Math.max(1, Math.round(fps * 0.1));
+  for (let k = -4; k <= 4; k++) {
+    energySum += song.energy(frame + k * tapStep);
+  }
+  const smoothMusicEnergy = Math.max(0, Math.min(1, energySum / 9));
+
+  // Smooth emotional tension envelope across emotional lines + climax
+  let emotionalSurge = 0;
+  for (let i = 0; i < codeEntries.length; i++) {
+    const { line, meta } = codeEntries[i];
+    if (i === lastIdx || isEmotionalLine(line.text, meta.errorHint)) {
+      const surge = interpolate(
+        timeSec,
+        [line.start - 0.3, line.start + 0.45, line.end + 0.25, line.end + 0.95],
+        [0, 1, 1, 0],
+        { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
+      );
+      emotionalSurge = Math.max(emotionalSurge, surge);
+    }
+  }
+
+  // Smooth emotional glow & cinema drama envelope
   const baseClimaxGlow = interpolate(
     songProgress,
-    [0, 0.32, 0.55, 0.85, 1.0],
-    [0.05, 0.28, 0.85, 1.0, 0.45],
+    [0, 0.3, 0.55, 0.85, 1.0],
+    [0.08, 0.34, 0.88, 1.0, 0.55],
     { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
   );
-  const glowLevel = baseClimaxGlow * outroGlowFade;
+  const dramaLevel =
+    Math.min(
+      1,
+      baseClimaxGlow * 0.62 + emotionalSurge * 0.34 + smoothMusicEnergy * 0.24
+    ) * outroGlowFade;
+  const glowLevel = Math.min(1.15, (baseClimaxGlow * 0.78 + smoothMusicEnergy * 0.32) * outroGlowFade);
 
   // Header types calmly right as the brand intro dissolves into the editor
   const headerStartSec = Math.max(0.2, brandIntroDur - 0.55);
@@ -580,20 +663,21 @@ export const CodeFlowScene: React.FC = () => {
   }
 
   // =========================================================================
-  // EXTREME CLOSE-UP CARET-TRACKING CAMERA:
-  // - Smooth vertical scroll (~0.52s ease-in-out) AND smooth horizontal reset to start of new line
-  // - As each character is typed, camera glides smoothly LEFT so active caret stays at ~65% width (ANCHOR_X=700)
-  // - Continuous slow push-in (1.38x -> 1.62x) + gentle per-line dolly (+4.5% -> settle)
-  // - Climax ("Aku mati tanpamu"): zooms closer (~1.82x) and holds calmly!
+  // CINEMATIC MACRO CARET-TRACKING CAMERA:
+  // - Smooth vertical scroll (~0.52s) + micro rack-focus pull between lines
+  // - Horizontal caret tracking (~65% width) + climax macro centering
+  // - Dramatic push-in crescendo (1.32x -> 1.68x) + per-line dolly (+7.2%)
+  // - Climax ("Aku mati tanpamu"): macro zoom to 1.96x with progressive dutch tilt!
   // =========================================================================
   const headerMinFocusX = EDITOR_PAD_LEFT + GUTTER_W + 250;
   const headerCaretX = EDITOR_PAD_LEFT + GUTTER_W + headerSmoothPos * CHAR_W;
   let focusX = Math.max(headerMinFocusX, headerCaretX);
   let focusY = EDITOR_TOP_OFFSET + 1 * ROW_STEP + ROW_STEP / 2;
+  let rackFocusBlur = 0;
 
   for (let i = 0; i < codeEntries.length; i++) {
     const { line, meta } = codeEntries[i];
-    const transitionStart = Math.max(0, line.start - 0.34);
+    const transitionStart = Math.max(0, line.start - 0.36);
     const transitionEnd = transitionStart + 0.52;
     if (timeSec < transitionStart) break;
 
@@ -602,6 +686,11 @@ export const CodeFlowScene: React.FC = () => {
       extrapolateRight: 'clamp',
       easing: Easing.inOut(Easing.cubic),
     });
+
+    // Subtle cinema lens rack-focus pull mid-transition (peaks ~1.75px then snaps razor sharp)
+    if (glide > 0.01 && glide < 0.99) {
+      rackFocusBlur = Math.max(rackFocusBlur, Math.sin(glide * Math.PI) * 1.75);
+    }
 
     const rowIndex = i + 2;
     const isFinal = i === lastIdx;
@@ -612,9 +701,10 @@ export const CodeFlowScene: React.FC = () => {
     const lineStartX = EDITOR_PAD_LEFT + GUTTER_W + indentPx;
     const liveCaretX = lineStartX + smoothCharPos * CHAR_W;
 
-    // Start comfortably readable near left-center, then track cursor smoothly at ~65% screen width!
-    const lineMinFocusX = lineStartX + 235;
-    const lineTargetX = Math.max(lineMinFocusX, liveCaretX);
+    // On final climax line, pull framing slightly centered so the whole hero phrase breathes at 1.96x macro!
+    const climaxCenterBias = isFinal ? -95 : 0;
+    const lineMinFocusX = lineStartX + (isFinal ? 200 : 235);
+    const lineTargetX = Math.max(lineMinFocusX, liveCaretX + climaxCenterBias);
     const lineTargetY = EDITOR_TOP_OFFSET + rowIndex * ROW_STEP + ROW_STEP / 2;
 
     focusX = focusX + (lineTargetX - focusX) * glide;
@@ -623,66 +713,67 @@ export const CodeFlowScene: React.FC = () => {
 
   const smoothRow = (focusY - EDITOR_TOP_OFFSET - ROW_STEP / 2) / ROW_STEP;
 
-  // Continuous slow push-in (1.38x -> 1.62x)
-  const continuousPushIn = interpolate(songProgress, [0, 1], [1.38, 1.62], {
+  // Dramatic continuous push-in crescendo (1.32x -> 1.68x)
+  const continuousPushIn = interpolate(songProgress, [0, 1], [1.32, 1.68], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: Easing.inOut(Easing.sin),
   });
 
-  // Small dolly push per new line (+4.5% -> smooth settle)
+  // Stronger cinema dolly push per new line (+7.2% -> smooth settle)
   let lineDollyBoost = 0;
   for (let i = 0; i < codeEntries.length - 1; i++) {
     const dt = timeSec - codeEntries[i].line.start;
-    if (dt >= -0.05 && dt <= 1.2) {
-      const up = interpolate(dt, [-0.05, 0.32], [0, 1], {
+    if (dt >= -0.08 && dt <= 1.25) {
+      const up = interpolate(dt, [-0.08, 0.28], [0, 1], {
         extrapolateLeft: 'clamp',
         extrapolateRight: 'clamp',
         easing: Easing.out(Easing.cubic),
       });
-      const settle = interpolate(dt, [0.32, 1.2], [1, 0], {
+      const settle = interpolate(dt, [0.28, 1.25], [1, 0], {
         extrapolateLeft: 'clamp',
         extrapolateRight: 'clamp',
         easing: Easing.inOut(Easing.cubic),
       });
-      lineDollyBoost = Math.max(lineDollyBoost, up * settle * 0.045);
+      lineDollyBoost = Math.max(lineDollyBoost, up * settle * 0.072);
     }
   }
 
-  // Climax extra zoom on "Aku mati tanpamu" lines (mid emotional peak + final outro hold!)
+  // Mid-song emotional climax surge ("Aku mati tanpamu" / emotional peaks)
   let midClimaxBoost = 0;
   for (let i = 0; i < codeEntries.length - 1; i++) {
     if (/mati tanpamu/i.test(codeEntries[i].line.text)) {
       const l = codeEntries[i].line;
       const inPeak = interpolate(
         timeSec,
-        [l.start - 0.15, l.start + 0.65, l.end + 0.2, l.end + 0.9],
+        [l.start - 0.18, l.start + 0.62, l.end + 0.22, l.end + 0.95],
         [0, 1, 1, 0],
         { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
       );
-      midClimaxBoost = Math.max(midClimaxBoost, inPeak * 0.14);
+      midClimaxBoost = Math.max(midClimaxBoost, inPeak * 0.17);
     }
   }
 
   const finalClimaxRamp =
     lastIdx >= 0
-      ? interpolate(timeSec, [lastLyricStart - 0.15, lastLyricEnd], [0, 1], {
+      ? interpolate(timeSec, [lastLyricStart - 0.2, lastLyricEnd], [0, 1], {
           extrapolateLeft: 'clamp',
           extrapolateRight: 'clamp',
           easing: Easing.inOut(Easing.cubic),
         })
       : 0;
   const preFinalScale = continuousPushIn + lineDollyBoost + midClimaxBoost;
-  const camScale = preFinalScale + (1.82 - preFinalScale) * finalClimaxRamp;
+  const camScale = preFinalScale + (1.96 - preFinalScale) * finalClimaxRamp;
 
-  // Subtle handheld drift + slow 1-3 degree dutch tilt (never jerky)
-  const handheldX = Math.sin(timeSec * 0.44) * 7 + Math.cos(timeSec * 0.24) * 3.5;
-  const handheldY = Math.cos(timeSec * 0.36) * 5.5 + Math.sin(timeSec * 0.2) * 2.5;
-  const camRotateX = 2.2 + Math.sin(timeSec * 0.22) * 0.65; // ~1.55°..2.85°
-  const camRotateY = -2.1 + Math.cos(timeSec * 0.17) * 0.75; // ~-2.85°..-1.35°
-  const camRotateZ = -1.7 + Math.sin(timeSec * 0.19) * 0.65; // ~-2.35°..-1.05°
+  // Organic handheld drift + progressive dutch tilt (builds smoothly from ~1.3° calm to ~3.2° climax)
+  const handheldX = Math.sin(timeSec * 0.48) * 9 + Math.cos(timeSec * 0.26) * 4.5;
+  const handheldY = Math.cos(timeSec * 0.39) * 7 + Math.sin(timeSec * 0.22) * 3;
+  const tiltIntensity = 0.55 + dramaLevel * 0.72;
+  const camRotateX = (2.1 + Math.sin(timeSec * 0.23) * 0.7) * tiltIntensity;
+  const camRotateY = (-2.1 + Math.cos(timeSec * 0.18) * 0.75) * tiltIntensity;
+  const camRotateZ = (-1.65 - dramaLevel * 1.15) + Math.sin(timeSec * 0.21) * 0.65;
 
-  // Parallax layers (background moves noticeably slower than foreground caret-tracked code!)
+  // 3-Layer Parallax (Far 0.18x, Mid 0.42x, Foreground Bokeh 1.38x)
   const deltaX = focusX - headerMinFocusX;
   const deltaY = (smoothRow - 1) * ROW_STEP;
 
@@ -694,15 +785,28 @@ export const CodeFlowScene: React.FC = () => {
   const midParY = -deltaY * 0.42 + handheldY * 0.45;
   const midScale = 1 + (camScale - 1) * 0.42;
 
+  const foreParX = -deltaX * 1.38 + handheldX * 1.5;
+  const foreParY = -deltaY * 1.38 + handheldY * 1.5;
+  const foreScale = 1 + (camScale - 1) * 0.65;
+
   // Soft slow-breathing caret (sinusoidal, never harsh blink)
   const caretBreathOpacity = (0.38 + 0.62 * (0.5 + 0.5 * Math.sin(timeSec * 3.4))) * outroGlowFade;
 
-  const rimLightX = interpolate(songProgress, [0, 1], [16, 82], {
+  const rimLightX = interpolate(songProgress, [0, 1], [14, 86], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
-  const amberGlowAlpha = (0.1 + glowLevel * 0.095) * outroGlowFade;
-  const tealRimAlpha = (0.12 + glowLevel * 0.055) * outroGlowFade;
+  const amberGlowAlpha = (0.12 + dramaLevel * 0.14 + smoothMusicEnergy * 0.04) * outroGlowFade;
+  const crimsonEmberAlpha = (0.04 + emotionalSurge * 0.11 + finalClimaxRamp * 0.1) * outroGlowFade;
+  const tealRimAlpha = (0.13 + glowLevel * 0.065) * outroGlowFade;
+  const flareAlpha =
+    (activeIdx >= 0 ? 0.28 + dramaLevel * 0.34 + smoothMusicEnergy * 0.14 : 0.12) * outroGlowFade;
+  const isFinalNow = activeIdx === lastIdx && lastIdx >= 0;
+
+  // Dynamic spotlight vignette tightens inward as drama rises
+  const vigInnerStop = Math.round(36 - dramaLevel * 13); // 36% -> 23%
+  const vigMidAlpha = (0.58 + dramaLevel * 0.18).toFixed(3);
+  const vigOuterAlpha = (0.94 + dramaLevel * 0.05).toFixed(3);
 
   return (
     <AbsoluteFill
@@ -737,6 +841,27 @@ export const CodeFlowScene: React.FC = () => {
               3
             )}) 44%, transparent 74%)`,
             filter: 'blur(90px)',
+          }}
+        />
+
+        {/* Volumetric Diagonal Projector Light Shaft (breathes softly with music energy) */}
+        <div
+          style={{
+            position: 'absolute',
+            left: `${(rimLightX * 0.75 + 10).toFixed(1)}%`,
+            top: '-12%',
+            width: 340,
+            height: 2250,
+            transform: 'translateX(-50%) rotate(-22deg)',
+            background: `linear-gradient(180deg, rgba(${
+              isFinalNow ? '244, 114, 182' : '86, 198, 232'
+            }, ${((0.055 + smoothMusicEnergy * 0.065) * outroGlowFade).toFixed(
+              3
+            )}) 0%, rgba(255, 192, 108, ${(
+              (0.035 + dramaLevel * 0.05) *
+              outroGlowFade
+            ).toFixed(3)}) 48%, transparent 82%)`,
+            filter: 'blur(68px)',
           }}
         />
 
@@ -804,17 +929,37 @@ export const CodeFlowScene: React.FC = () => {
             position: 'absolute',
             left: `${ANCHOR_X - 80}px`,
             top: `${ANCHOR_Y}px`,
-            width: 960,
-            height: 480,
+            width: 1020,
+            height: 520,
             transform: 'translate(-50%, -50%)',
             background: `radial-gradient(ellipse at center, rgba(255, 194, 88, ${amberGlowAlpha.toFixed(
               3
-            )}) 0%, rgba(255, 138, 72, ${(amberGlowAlpha * 0.4).toFixed(
+            )}) 0%, rgba(255, 138, 72, ${(amberGlowAlpha * 0.45).toFixed(
               3
             )}) 44%, transparent 76%)`,
             filter: 'blur(82px)',
           }}
         />
+
+        {/* Deep Crimson-Rose Heartbreak Bloom behind active zone during emotional peaks */}
+        {crimsonEmberAlpha > 0.004 && (
+          <div
+            style={{
+              position: 'absolute',
+              left: `${ANCHOR_X - 140}px`,
+              top: `${ANCHOR_Y + 20}px`,
+              width: 1080,
+              height: 560,
+              transform: 'translate(-50%, -50%)',
+              background: `radial-gradient(ellipse at center, rgba(212, 48, 104, ${crimsonEmberAlpha.toFixed(
+                3
+              )}) 0%, rgba(143, 11, 19, ${(crimsonEmberAlpha * 0.55).toFixed(
+                3
+              )}) 46%, transparent 74%)`,
+              filter: 'blur(90px)',
+            }}
+          />
+        )}
 
         {Array.from({ length: BOKEH_MID_COUNT }, (_, i) => {
           const seedX = random(`em-x-${i}`) * 1300 - 110;
@@ -874,6 +1019,7 @@ export const CodeFlowScene: React.FC = () => {
             )}deg) translate3d(${(ANCHOR_X - focusX).toFixed(1)}px, ${(
               ANCHOR_Y - focusY
             ).toFixed(1)}px, 0px)`,
+            filter: rackFocusBlur > 0.08 ? `blur(${rackFocusBlur.toFixed(2)}px)` : 'none',
           }}
         >
           {/* Dimmed & Softly Blurred VS Code Tab Bar + Breadcrumb */}
@@ -1043,7 +1189,7 @@ export const CodeFlowScene: React.FC = () => {
                     02
                   </span>
                   <div style={{ fontSize: FONT_SIZE, lineHeight: 1.2, whiteSpace: 'nowrap' }}>
-                    {renderSlicedTokens(headerTokens, headerRevealed, activeStrength, false)}
+                    {renderSlicedTokens(headerTokens, headerRevealed, activeStrength, 0, false)}
                     {isHeaderCursor && (
                       <span
                         style={{
@@ -1188,7 +1334,8 @@ export const CodeFlowScene: React.FC = () => {
                         tokens,
                         revealedChars,
                         activeStrength * outroGlowFade,
-                        false
+                        dramaLevel,
+                        isFinalLine
                       )}
 
                       {isActive && (
@@ -1250,7 +1397,7 @@ export const CodeFlowScene: React.FC = () => {
                           userSelect: 'none',
                         }}
                       >
-                        {renderSlicedTokens(tokens, revealedChars, 0, false)}
+                        {renderSlicedTokens(tokens, revealedChars, 0, 0, false)}
                       </div>
                     )}
 
@@ -1354,6 +1501,99 @@ export const CodeFlowScene: React.FC = () => {
         </div>
       </AbsoluteFill>
 
+      {/* Subtle Anamorphic Horizontal Optical Flare aligned with Active Caret Plane */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: ANCHOR_Y - 22,
+          height: 44,
+          pointerEvents: 'none',
+          zIndex: 25,
+          opacity: flareAlpha,
+          mixBlendMode: 'screen',
+        }}
+      >
+        {/* Wide soft optical streak */}
+        <div
+          style={{
+            position: 'absolute',
+            left: '6%',
+            right: '4%',
+            top: 10,
+            height: 24,
+            background: isFinalNow
+              ? 'linear-gradient(90deg, transparent 0%, rgba(244,114,182,0.16) 30%, rgba(255,214,236,0.44) 64%, rgba(244,114,182,0.14) 88%, transparent 100%)'
+              : 'linear-gradient(90deg, transparent 0%, rgba(255,186,88,0.14) 30%, rgba(255,232,164,0.42) 64%, rgba(96,192,255,0.14) 88%, transparent 100%)',
+            filter: 'blur(12px)',
+          }}
+        />
+        {/* Crisp razor-thin anamorphic core */}
+        <div
+          style={{
+            position: 'absolute',
+            left: '16%',
+            right: '10%',
+            top: 20,
+            height: 3,
+            background: isFinalNow
+              ? 'linear-gradient(90deg, transparent 0%, rgba(244,114,182,0.35) 38%, rgba(255,240,248,0.85) 64%, rgba(244,114,182,0.28) 84%, transparent 100%)'
+              : 'linear-gradient(90deg, transparent 0%, rgba(255,196,92,0.3) 38%, rgba(255,248,220,0.8) 64%, rgba(255,196,92,0.22) 84%, transparent 100%)',
+            filter: 'blur(1.5px)',
+          }}
+        />
+      </div>
+
+      {/* FOREGROUND MACRO BOKEH LAYER (1.38x Parallax — peripheral orbs for 3D cinema depth) */}
+      <AbsoluteFill
+        style={{
+          pointerEvents: 'none',
+          zIndex: 26,
+          transformOrigin: `${ANCHOR_X}px ${ANCHOR_Y}px`,
+          transform: `translate3d(${(foreParX * 0.28).toFixed(1)}px, ${(foreParY * 0.16).toFixed(
+            1
+          )}px, 0px) scale(${foreScale.toFixed(4)})`,
+        }}
+      >
+        {Array.from({ length: BOKEH_FORE_COUNT }, (_, i) => {
+          const isTopBand = i % 2 === 0;
+          const seedX = random(`fg-x-${i}`) * 1180 - 50;
+          const seedY = isTopBand
+            ? 80 + random(`fg-yt-${i}`) * 460
+            : 1380 + random(`fg-yb-${i}`) * 520;
+          const driftAmpX = 24 + random(`fg-dx-${i}`) * 34;
+          const driftAmpY = 18 + random(`fg-dy-${i}`) * 24;
+          const freq = 0.18 + random(`fg-fr-${i}`) * 0.2;
+          const size = 64 + random(`fg-sz-${i}`) * 84;
+          const blurPx = 22 + random(`fg-bl-${i}`) * 18;
+          const alpha = (0.045 + random(`fg-op-${i}`) * 0.055 + dramaLevel * 0.03) * outroGlowFade;
+          const x = seedX + Math.sin(timeSec * freq + i * 2.1) * driftAmpX;
+          const y = seedY + Math.cos(timeSec * (freq * 0.85) + i * 1.7) * driftAmpY;
+          const color =
+            i % 3 === 0
+              ? `rgba(255, 198, 108, ${alpha.toFixed(3)})`
+              : i % 3 === 1
+                ? `rgba(236, 72, 153, ${(alpha * (0.55 + dramaLevel * 0.65)).toFixed(3)})`
+                : `rgba(56, 189, 248, ${(alpha * 0.85).toFixed(3)})`;
+          return (
+            <div
+              key={`fore-${i}`}
+              style={{
+                position: 'absolute',
+                left: x,
+                top: y,
+                width: size,
+                height: size,
+                borderRadius: '50%',
+                backgroundColor: color,
+                filter: `blur(${blurPx.toFixed(1)}px)`,
+              }}
+            />
+          );
+        })}
+      </AbsoluteFill>
+
       {/* Soft Left & Right Edge Blur/Falloff Mask so viewer focus locks cleanly on center */}
       <div
         style={{
@@ -1384,11 +1624,10 @@ export const CodeFlowScene: React.FC = () => {
         }}
       />
 
-      {/* Strong Optical Cinema Vignette around Frame Edges */}
+      {/* Dynamic Spotlight Optical Cinema Vignette (tightens inward during climax!) */}
       <AbsoluteFill
         style={{
-          background:
-            'radial-gradient(ellipse 80% 68% at 54% 52%, rgba(5,6,10,0) 34%, rgba(5,6,10,0.62) 72%, rgba(2,3,6,0.96) 100%)',
+          background: `radial-gradient(ellipse 78% 64% at 54% 53%, rgba(5,6,10,0) ${vigInnerStop}%, rgba(5,6,10,${vigMidAlpha}) 70%, rgba(1,2,5,${vigOuterAlpha}) 100%)`,
           pointerEvents: 'none',
           zIndex: 30,
         }}
@@ -1400,12 +1639,12 @@ export const CodeFlowScene: React.FC = () => {
           pointerEvents: 'none',
           zIndex: 32,
           boxShadow:
-            'inset 16px 0 44px rgba(34, 211, 238, 0.06), inset -16px 0 44px rgba(244, 63, 94, 0.06), inset 0 14px 36px rgba(56, 189, 248, 0.045), inset 0 -14px 36px rgba(251, 146, 60, 0.045)',
+            'inset 18px 0 48px rgba(34, 211, 238, 0.07), inset -18px 0 48px rgba(244, 63, 94, 0.075), inset 0 16px 40px rgba(56, 189, 248, 0.05), inset 0 -16px 40px rgba(251, 146, 60, 0.055)',
         }}
       />
 
-      {/* Fine Cinematic Film Grain (5%) */}
-      <FilmGrain energy={0.16} dark grainOpacity={0.05} />
+      {/* Fine Cinematic Film Grain (5.5%, synced to music energy) */}
+      <FilmGrain energy={smoothMusicEnergy} dark grainOpacity={0.055} />
 
       {/* Slow Melancholic Outro Fade to Black */}
       {outroBlackOpacity > 0 && (
