@@ -1,0 +1,592 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 165" role="img" aria-label="Stacked Trace &amp; fill" width="220" height="165"><style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&amp;display=swap');
+
+    /* =========================================================================
+       2. SVG TYPOGRAPHY &amp; TRANSFORM-BOX RULES
+       ========================================================================= */
+    .wm-text {
+      font-family: 'Space Grotesk', system-ui, sans-serif;
+      font-weight: 700;
+      user-select: none;
+    }
+
+    .anim-box {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    .anim-dot {
+      transform-box: fill-box;
+      transform-origin: 50% 82%;
+    }
+
+    /* =========================================================================
+       3. MARK ANIMATION A: LOCK-IN (Dipakai di 1a, 2a, 4a, 5a, 6c, 7a)
+       ========================================================================= */
+    .m-lock-cream {
+      transform: translate(62px, -112px);
+      animation: mLockCream 0.80s 0.08s forwards;
+    }
+
+    @keyframes mLockCream {
+      0%   { transform: translate(62px, -112px); animation-timing-function: cubic-bezier(0.76, 0, 0.14, 1); }
+      70%  { transform: translate(-1.8px, 3.2px); animation-timing-function: linear; }
+      80%  { transform: translate(-1.8px, 3.2px); animation-timing-function: cubic-bezier(0.28, 1.5, 0.44, 1); }
+      100% { transform: translate(0, 0); }
+    }
+
+    .m-lock-crimson {
+      transform: translate(-62px, 112px);
+      animation: mLockCrimson 0.76s 0.16s forwards;
+    }
+
+    @keyframes mLockCrimson {
+      0%   { transform: translate(-62px, 112px); animation-timing-function: cubic-bezier(0.68, 0, 0.20, 1); }
+      66%  { transform: translate(1.8px, -3.2px); animation-timing-function: linear; }
+      77%  { transform: translate(1.8px, -3.2px); animation-timing-function: cubic-bezier(0.28, 1.52, 0.42, 1); }
+      100% { transform: translate(0, 0); }
+    }
+
+    .m-lock-impact {
+      animation: mLockSquash 0.30s 0.65s forwards;
+    }
+
+    @keyframes mLockSquash {
+      0%   { transform: scale(1, 1); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1); }
+      20%  { transform: scale(1.025, 0.968); animation-timing-function: linear; }
+      45%  { transform: scale(1.025, 0.968); animation-timing-function: cubic-bezier(0.32, 1.55, 0.52, 1); }
+      100% { transform: scale(1, 1); }
+    }
+
+    .m-lock-flash {
+      stroke-dasharray: 26 115;
+      stroke-dashoffset: 26;
+      opacity: 0;
+    }
+
+    .m-lock-flash {
+      animation: mLockFlash 0.26s cubic-bezier(0.22, 1, 0.36, 1) 0.66s forwards;
+    }
+
+    @keyframes mLockFlash {
+      0%   { stroke-dashoffset: 26; opacity: 0; }
+      20%  { opacity: 0.95; }
+      75%  { opacity: 0.72; }
+      100% { stroke-dashoffset: -105; opacity: 0; }
+    }
+
+    /* =========================================================================
+       4. MARK ANIMATION B: TRACE &amp; FILL (Dipakai di 1b, 2b, 5b, 7b)
+       ========================================================================= */
+    .m-trace-stroke-1,
+    .m-trace-stroke-2 {
+      fill: none;
+      stroke: #EFDFC5;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 295;
+      stroke-dashoffset: 295;
+      opacity: 0;
+    }
+
+    .m-trace-stroke-1 {
+      animation:
+        mTraceDraw 0.78s cubic-bezier(0.55, 0, 0.25, 1) 0.06s forwards,
+        mTraceFade 0.28s ease-out 0.96s forwards;
+    }
+
+    .m-trace-stroke-2 {
+      animation:
+        mTraceDraw 0.78s cubic-bezier(0.55, 0, 0.25, 1) 0.20s forwards,
+        mTraceFade 0.28s ease-out 1.08s forwards;
+    }
+
+    @keyframes mTraceDraw {
+      0%   { stroke-dashoffset: 295; opacity: 1; }
+      100% { stroke-dashoffset: 0; opacity: 1; }
+    }
+
+    @keyframes mTraceFade {
+      0%   { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    .m-trace-clip-1 {
+      transform: translateY(-120px);
+      animation: mTraceWipeDown 0.50s cubic-bezier(0.22, 1, 0.36, 1) 0.72s forwards;
+    }
+
+    .m-trace-clip-2 {
+      transform: translateY(120px);
+      animation: mTraceWipeUp 0.50s cubic-bezier(0.22, 1, 0.36, 1) 0.84s forwards;
+    }
+
+    @keyframes mTraceWipeDown {
+      0%   { transform: translateY(-120px); }
+      100% { transform: translateY(0); }
+    }
+
+    @keyframes mTraceWipeUp {
+      0%   { transform: translateY(120px); }
+      100% { transform: translateY(0); }
+    }
+
+    /* =========================================================================
+       5. MARK ANIMATION C: DOT EXPAND (Dipakai di 1c, 2c, 5c, 7c)
+       ========================================================================= */
+    .m-dot-seed {
+      opacity: 0;
+      transform: scale(0);
+    }
+
+    .m-dot-seed {
+      animation: mDotSeedPulse 0.56s 0.06s forwards;
+    }
+
+    @keyframes mDotSeedPulse {
+      0%   { opacity: 1; transform: scale(0); animation-timing-function: cubic-bezier(0.22, 1.35, 0.36, 1); }
+      42%  { opacity: 1; transform: scale(1.25); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+      78%  { opacity: 1; transform: scale(0.9); animation-timing-function: ease-in; }
+      100% { opacity: 0; transform: scale(0); }
+    }
+
+    .m-dot-cream {
+      opacity: 0;
+      transform: translate(18px, 8px) scale(0.12);
+      animation: mDotSplitCream 0.68s 0.36s forwards;
+    }
+
+    .m-dot-crimson {
+      opacity: 0;
+      transform: translate(-18px, -8px) scale(0.12);
+      animation: mDotSplitCrimson 0.68s 0.36s forwards;
+    }
+
+    @keyframes mDotSplitCream {
+      0%   { opacity: 0; transform: translate(18px, 8px) scale(0.12); animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+      15%  { opacity: 1; }
+      72%  { opacity: 1; transform: translate(-2.5px, -1px) scale(1.03); animation-timing-function: cubic-bezier(0.34, 1.4, 0.64, 1); }
+      100% { opacity: 1; transform: translate(0, 0) scale(1); }
+    }
+
+    @keyframes mDotSplitCrimson {
+      0%   { opacity: 0; transform: translate(-18px, -8px) scale(0.12); animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+      15%  { opacity: 1; }
+      72%  { opacity: 1; transform: translate(2.5px, 1px) scale(1.03); animation-timing-function: cubic-bezier(0.34, 1.4, 0.64, 1); }
+      100% { opacity: 1; transform: translate(0, 0) scale(1); }
+    }
+
+    /* =========================================================================
+       6. MARK ANIMATION D &amp; E: ORBIT MERGE (4b) &amp; DIAGONAL WIPE (4c)
+       ========================================================================= */
+    .m-orbit-root {
+      transform: rotate(-110deg) scale(1.42);
+      animation: mOrbitSpin 0.96s cubic-bezier(0.18, 1.18, 0.34, 1) 0.06s forwards;
+    }
+
+    @keyframes mOrbitSpin {
+      0%   { transform: rotate(-110deg) scale(1.42); }
+      72%  { transform: rotate(4deg) scale(0.98); }
+      100% { transform: rotate(0deg) scale(1); }
+    }
+
+    .m-orbit-cream {
+      opacity: 0;
+      transform: translate(-34px, -30px) scale(1.16);
+      animation: mOrbitCream 0.92s cubic-bezier(0.22, 1.24, 0.36, 1) 0.06s forwards;
+    }
+
+    .m-orbit-crimson {
+      opacity: 0;
+      transform: translate(34px, 30px) scale(1.16);
+      animation: mOrbitCrimson 0.92s cubic-bezier(0.22, 1.24, 0.36, 1) 0.12s forwards;
+    }
+
+    @keyframes mOrbitCream {
+      0%   { opacity: 0; transform: translate(-34px, -30px) scale(1.16); }
+      22%  { opacity: 1; }
+      100% { opacity: 1; transform: translate(0, 0) scale(1); }
+    }
+
+    @keyframes mOrbitCrimson {
+      0%   { opacity: 0; transform: translate(34px, 30px) scale(1.16); }
+      22%  { opacity: 1; }
+      100% { opacity: 1; transform: translate(0, 0) scale(1); }
+    }
+
+    .m-diag-clip-1 {
+      transform: translate(-130px, 0);
+      animation: mDiagSweep 0.66s cubic-bezier(0.76, 0, 0.18, 1) 0.08s forwards;
+    }
+
+    .m-diag-clip-2 {
+      transform: translate(-130px, 0);
+      animation: mDiagSweep 0.68s cubic-bezier(0.62, 0, 0.15, 1) 0.32s forwards;
+    }
+
+    @keyframes mDiagSweep {
+      0%   { transform: translate(-130px, 0); }
+      100% { transform: translate(0, 0); }
+    }
+
+    .m-diag-nudge-1 {
+      transform: translate(-5px, 0);
+      animation: mDiagNudge 0.66s cubic-bezier(0.16, 1, 0.3, 1) 0.08s forwards;
+    }
+
+    .m-diag-nudge-2 {
+      transform: translate(-5px, 0);
+      animation: mDiagNudge 0.68s cubic-bezier(0.16, 1, 0.3, 1) 0.32s forwards;
+    }
+
+    @keyframes mDiagNudge {
+      0%   { transform: translate(-5px, 0); }
+      100% { transform: translate(0, 0); }
+    }
+
+    /* =========================================================================
+       7. WORDMARK ANIMATIONS UNTUK LAYOUT DENGAN MARK (1, 2, 5, 6, 7)
+       ========================================================================= */
+    /* Rise standar setelah Lock-in (~0.94s -&gt; ~1.90s) */
+    .t-rise-letter {
+      transform: translateY(30px);
+      animation: tRiseUp 0.42s cubic-bezier(0.12, 0.95, 0.22, 1) forwards;
+    }
+
+    .t-rise-0 { animation-delay: 0.94s; }
+    .t-rise-1 { animation-delay: 0.99s; }
+    .t-rise-2 { animation-delay: 1.04s; }
+    .t-rise-3 { animation-delay: 1.09s; }
+    .t-rise-4 { animation-delay: 1.14s; }
+    .t-rise-5 { animation-delay: 1.19s; }
+
+    /* Rise sedikit lebih lambat setelah Dot expand / Badge (~1.08s -&gt; ~2.02s) */
+    .t-rise-late-0 { animation-delay: 1.08s; }
+    .t-rise-late-1 { animation-delay: 1.13s; }
+    .t-rise-late-2 { animation-delay: 1.18s; }
+    .t-rise-late-3 { animation-delay: 1.23s; }
+    .t-rise-late-4 { animation-delay: 1.28s; }
+    .t-rise-late-5 { animation-delay: 1.33s; }
+
+    @keyframes tRiseUp {
+      0%   { transform: translateY(30px); }
+      100% { transform: translateY(0); }
+    }
+
+    .t-dot-pop {
+      transform: scale(0);
+      animation: tDotPop 0.38s 1.52s forwards;
+    }
+
+    .t-dot-pop-late {
+      transform: scale(0);
+      animation: tDotPop 0.38s 1.64s forwards;
+    }
+
+    @keyframes tDotPop {
+      0%   { transform: scale(0); animation-timing-function: cubic-bezier(0.18, 0.89, 0.32, 1.28); }
+      58%  { transform: scale(1.28); animation-timing-function: cubic-bezier(0.34, 1.35, 0.64, 1); }
+      100% { transform: scale(1); }
+    }
+
+    /* Wipe horizontal untuk varian Trace &amp; fill (~1.15s -&gt; ~1.92s) */
+    .t-wipe-clip {
+      transform: translateX(-220px);
+      animation: tWipeRight 0.68s cubic-bezier(0.22, 1, 0.36, 1) 1.15s forwards;
+    }
+
+    @keyframes tWipeRight {
+      0%   { transform: translateX(-220px); }
+      100% { transform: translateX(0); }
+    }
+
+    .t-wipe-letter {
+      transform: translateX(-6px);
+      animation: tWipeGlide 0.42s cubic-bezier(0.12, 0.92, 0.24, 1) forwards;
+    }
+
+    .t-wl-0 { animation-delay: 1.15s; }
+    .t-wl-1 { animation-delay: 1.20s; }
+    .t-wl-2 { animation-delay: 1.25s; }
+    .t-wl-3 { animation-delay: 1.30s; }
+    .t-wl-4 { animation-delay: 1.35s; }
+    .t-wl-5 { animation-delay: 1.40s; }
+    .t-wl-6 { animation-delay: 1.45s; }
+
+    @keyframes tWipeGlide {
+      0%   { transform: translateX(-6px); }
+      100% { transform: translateX(0); }
+    }
+
+    /* =========================================================================
+       8. ANIMASI KHUSUS LAYOUT 03 — WORDMARK ONLY (3a, 3b, 3c)
+       ========================================================================= */
+    /* 3a: Mask rise stagger 50ms + dot pop terakhir */
+    .l3a-letter {
+      transform: translateY(38px);
+      animation: l3aRise 0.46s cubic-bezier(0.12, 0.95, 0.22, 1) forwards;
+    }
+
+    .l3a-0 { animation-delay: 0.10s; }
+    .l3a-1 { animation-delay: 0.15s; }
+    .l3a-2 { animation-delay: 0.20s; }
+    .l3a-3 { animation-delay: 0.25s; }
+    .l3a-4 { animation-delay: 0.30s; }
+    .l3a-5 { animation-delay: 0.35s; }
+
+    @keyframes l3aRise {
+      0%   { transform: translateY(38px); }
+      100% { transform: translateY(0); }
+    }
+
+    .l3a-dot {
+      transform: scale(0);
+      animation: l3aDotPop 0.42s 0.78s forwards;
+    }
+
+    @keyframes l3aDotPop {
+      0%   { transform: scale(0); animation-timing-function: cubic-bezier(0.18, 0.89, 0.32, 1.3); }
+      58%  { transform: scale(1.32); animation-timing-function: cubic-bezier(0.34, 1.35, 0.64, 1); }
+      100% { transform: scale(1); }
+    }
+
+    /* 3b: Typewriter + kursor berkedip + titik merah terakhir */
+    .l3b-char {
+      opacity: 0;
+      animation: l3bType 0.06s steps(1, end) forwards;
+    }
+
+    .l3b-c0 { animation-delay: 0.18s; }
+    .l3b-c1 { animation-delay: 0.32s; }
+    .l3b-c2 { animation-delay: 0.46s; }
+    .l3b-c3 { animation-delay: 0.60s; }
+    .l3b-c4 { animation-delay: 0.74s; }
+    .l3b-c5 { animation-delay: 0.88s; }
+
+    @keyframes l3bType {
+      0%   { opacity: 0; }
+      100% { opacity: 1; }
+    }
+
+    .l3b-cursor {
+      opacity: 0;
+    }
+
+    .l3b-cursor {
+      animation: l3bCursorMove 1.48s steps(1, end) 0.06s forwards;
+    }
+
+    @keyframes l3bCursorMove {
+      0%    { opacity: 1; transform: translateX(0); }
+      8%    { opacity: 1; transform: translateX(20px); }
+      18%   { opacity: 1; transform: translateX(62px); }
+      27%   { opacity: 1; transform: translateX(88px); }
+      37%   { opacity: 1; transform: translateX(114px); }
+      46%   { opacity: 1; transform: translateX(141px); }
+      56%   { opacity: 1; transform: translateX(170px); }
+      66%   { opacity: 0; transform: translateX(170px); }
+      74%   { opacity: 1; transform: translateX(170px); }
+      83%   { opacity: 0; transform: translateX(170px); }
+      92%   { opacity: 1; transform: translateX(170px); }
+      100%  { opacity: 0; transform: translateX(170px); }
+    }
+
+    .l3b-dot {
+      opacity: 0;
+      animation: l3bDotAppear 0.46s steps(1, end) 1.12s forwards;
+    }
+
+    @keyframes l3bDotAppear {
+      0%   { opacity: 1; }
+      40%  { opacity: 0; }
+      75%  { opacity: 1; }
+      100% { opacity: 1; }
+    }
+
+    /* 3c: Drop bounce + ripple titik merah terakhir */
+    .l3c-letter {
+      opacity: 0;
+      transform: translateY(-42px);
+      animation: l3cDropBounce 0.56s forwards;
+    }
+
+    .l3c-0 { animation-delay: 0.08s; }
+    .l3c-1 { animation-delay: 0.15s; }
+    .l3c-2 { animation-delay: 0.22s; }
+    .l3c-3 { animation-delay: 0.29s; }
+    .l3c-4 { animation-delay: 0.36s; }
+    .l3c-5 { animation-delay: 0.43s; }
+
+    @keyframes l3cDropBounce {
+      0%   { opacity: 0; transform: translateY(-42px); animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.35); }
+      55%  { opacity: 1; transform: translateY(3px); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+      78%  { opacity: 1; transform: translateY(-3px); animation-timing-function: ease-in-out; }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    .l3c-dot {
+      opacity: 0;
+      transform: translateY(-48px) scale(0.7);
+      animation: l3cDotDrop 0.52s 0.92s forwards;
+    }
+
+    @keyframes l3cDotDrop {
+      0%   { opacity: 0; transform: translateY(-48px) scale(0.7); animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.35); }
+      58%  { opacity: 1; transform: translateY(2px) scale(1.18, 0.86); animation-timing-function: cubic-bezier(0.24, 1.35, 0.42, 1); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .l3c-ripple {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+
+    .l3c-ripple {
+      animation: l3cRippleOut 0.56s cubic-bezier(0.16, 1, 0.3, 1) 1.22s forwards;
+    }
+
+    @keyframes l3cRippleOut {
+      0%   { opacity: 0.85; transform: scale(0.4); }
+      100% { opacity: 0; transform: scale(2.4); }
+    }
+
+    /* =========================================================================
+       9. ANIMASI KHUSUS LAYOUT 06 — BADGE BULAT (6a, 6b, 6c)
+       ========================================================================= */
+    /* 6a: Ring draw -&gt; lock-in */
+    .l6a-ring-stroke {
+      stroke-dasharray: 390;
+      stroke-dashoffset: 390;
+    }
+
+    .l6a-ring-stroke {
+      animation: l6RingDraw 0.62s cubic-bezier(0.45, 0, 0.2, 1) 0.05s forwards;
+    }
+
+    @keyframes l6RingDraw {
+      0%   { stroke-dashoffset: 390; }
+      100% { stroke-dashoffset: 0; }
+    }
+
+    .l6a-ring-bg {
+      opacity: 0;
+    }
+
+    .l6a-ring-bg {
+      animation: l6RingBgFade 0.35s ease 0.28s forwards;
+    }
+
+    @keyframes l6RingBgFade {
+      0%   { opacity: 0; }
+      100% { opacity: 1; }
+    }
+
+    .l6a-cream {
+      transform: translate(56px, -102px);
+      animation: mLockCream 0.68s 0.46s forwards;
+    }
+
+    .l6a-crimson {
+      transform: translate(-56px, 102px);
+      animation: mLockCrimson 0.66s 0.52s forwards;
+    }
+
+    .l6a-impact {
+      animation: mLockSquash 0.26s 0.94s forwards;
+    }
+
+    /* 6b: Ring expand -&gt; mark scale spring */
+    .l6b-ring-group {
+      transform: scale(0);
+      animation: l6bRingExpand 0.64s cubic-bezier(0.22, 1.24, 0.36, 1) 0.06s forwards;
+    }
+
+    @keyframes l6bRingExpand {
+      0%   { transform: scale(0); }
+      72%  { transform: scale(1.04); }
+      100% { transform: scale(1); }
+    }
+
+    .l6b-mark-spring {
+      opacity: 0;
+      transform: scale(0.25) rotate(-18deg);
+      animation: l6bMarkSpring 0.66s cubic-bezier(0.2, 1.32, 0.34, 1) 0.44s forwards;
+    }
+
+    @keyframes l6bMarkSpring {
+      0%   { opacity: 0; transform: scale(0.25) rotate(-18deg); }
+      25%  { opacity: 1; }
+      72%  { opacity: 1; transform: scale(1.07) rotate(3deg); }
+      100% { opacity: 1; transform: scale(1) rotate(0deg); }
+    }
+
+    /* 6c: Mark lock-in dulu -&gt; ring menutup sekelilingnya */
+    .l6c-ring-stroke {
+      stroke-dasharray: 390;
+      stroke-dashoffset: 390;
+    }
+
+    .l6c-ring-stroke {
+      animation: l6RingDraw 0.62s cubic-bezier(0.25, 0.9, 0.35, 1) 0.72s forwards;
+    }
+
+    .l6c-ring-bg {
+      opacity: 0;
+    }
+
+    .l6c-ring-bg {
+      animation: l6RingBgFade 0.40s ease 0.72s forwards;
+    }
+
+    /* =========================================================================
+       10. AKSESIBILITAS: PREFERS-REDUCED-MOTION (TAMPIL STATIS IDENTIK)
+       ========================================================================= */
+    @media (prefers-reduced-motion: reduce) {
+      svg * {
+        animation: none !important;
+        transition: none !important;
+      }
+      .anim-box,
+      .anim-dot,
+      .l6a-ring-bg,
+      .l6c-ring-bg {
+        transform: none !important;
+        opacity: 1 !important;
+      }
+      .l6a-ring-stroke,
+      .l6c-ring-stroke {
+        stroke-dashoffset: 0 !important;
+      }
+      .m-lock-flash,
+      .m-trace-stroke-1,
+      .m-trace-stroke-2,
+      .m-dot-seed,
+      .l3b-cursor,
+      .l3c-ripple {
+        opacity: 0 !important;
+      }
+    }
+  
+</style>
+            <defs><path id="l1b-half" d="M 38 22 L 62 22 Q 75.5 22 69.5 33 L 36.8 93 A 5.25 5.25 0 0 1 27.6 88 L 45.6 55 Q 49.4 48 41 48 L 27 48 Q 18.5 48 23 39.7 L 28.8 29 Q 32.6 22 38 22 Z"/>
+          <clipPath id="l1b-tc1"><rect class="anim-box m-trace-clip-1" x="0" y="0" width="120" height="120"/></clipPath>
+          <clipPath id="l1b-tc2"><rect class="anim-box m-trace-clip-2" x="0" y="0" width="120" height="120"/></clipPath>
+        
+          <clipPath id="l1b-wclip">
+            <rect class="anim-box t-wipe-clip" x="26" y="116" width="168" height="30"/>
+          </clipPath>
+        </defs>
+            <g transform="translate(60, 8) scale(0.83)">
+          <g clip-path="url(#l1b-tc1)"><use href="#l1b-half" fill="#EFDFC5"/></g>
+          <g clip-path="url(#l1b-tc2)"><use href="#l1b-half" fill="#8F0B13" transform="rotate(180 60 60)"/></g>
+          <use class="m-trace-stroke-1" href="#l1b-half"/>
+          <use class="m-trace-stroke-2" href="#l1b-half" transform="rotate(180 60 60)"/>
+        </g>
+            
+        <g clip-path="url(#l1b-wclip)" class="wm-text" font-size="20" text-anchor="middle">
+          <text class="anim-box t-wipe-letter t-wl-0" x="56.25" y="142" fill="#EFDFC5">Z</text><text class="anim-box t-wipe-letter t-wl-1" x="71" y="142" fill="#8F0B13">.</text><text class="anim-box t-wipe-letter t-wl-2" x="86" y="142" fill="#EFDFC5">Y</text><text class="anim-box t-wipe-letter t-wl-3" x="104.75" y="142" fill="#EFDFC5">S</text><text class="anim-box t-wipe-letter t-wl-4" x="123.5" y="142" fill="#EFDFC5">R</text><text class="anim-box t-wipe-letter t-wl-5" x="143" y="142" fill="#EFDFC5">N</text><text class="anim-box t-wipe-letter t-wl-6" x="163" y="142" fill="#EFDFC5">H</text>
+        </g>
+      
+          </svg>

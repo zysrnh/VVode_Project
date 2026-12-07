@@ -7,6 +7,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
+import { getBrandIntroDurationSec } from '../components/BrandLogoIntro';
 import { FilmGrain } from '../components/FilmGrain';
 import { FONT_MONO } from '../fonts';
 import { useSong } from '../hooks/useSong';
@@ -532,13 +533,15 @@ export const CodeFlowScene: React.FC = () => {
   const lastLyricEnd = lastLyric ? lastLyric.line.end : Math.max(2, totalSec - 1.5);
 
   // Intro soft fade-in & Outro hold -> slow fade to black (glow dims smoothly together!)
+  const brandIntroDur = getBrandIntroDurationSec(firstLyricStart);
   const introOpacity = interpolate(timeSec, [0, 0.5], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: Easing.out(Easing.quad),
   });
-  const fadeOutStart = Math.max(lastLyricEnd + 0.55, totalSec - 1.5);
-  const outroBlackOpacity = interpolate(timeSec, [fadeOutStart, totalSec], [0, 1], {
+  const fadeOutStart = Math.max(lastLyricEnd + 0.55, totalSec - 1.15);
+  const fadeOutEnd = Math.min(totalSec + 0.15, fadeOutStart + 0.72);
+  const outroBlackOpacity = interpolate(timeSec, [fadeOutStart, fadeOutEnd], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: Easing.inOut(Easing.quad),
@@ -554,9 +557,12 @@ export const CodeFlowScene: React.FC = () => {
   );
   const glowLevel = baseClimaxGlow * outroGlowFade;
 
-  // Header types calmly during intro
-  const headerStartSec = 0.2;
-  const headerEndSec = Math.max(1.2, Math.min(2.6, firstLyricStart - 0.5));
+  // Header types calmly right as the brand intro dissolves into the editor
+  const headerStartSec = Math.max(0.2, brandIntroDur - 0.55);
+  const headerEndSec = Math.max(
+    headerStartSec + 0.8,
+    Math.min(headerStartSec + 2.1, firstLyricStart - 0.4)
+  );
   const headerProgress = interpolate(timeSec, [headerStartSec, headerEndSec], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',

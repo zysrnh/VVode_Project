@@ -7,6 +7,8 @@ import {
   Sequence,
   useVideoConfig,
 } from 'remotion';
+import { BrandLogoIntro, getBrandIntroDurationSec } from './components/BrandLogoIntro';
+import { BrandLogoOutro } from './components/BrandLogoOutro';
 import { TransitionLayer } from './components/TransitionLayer';
 import { FONT_MONO, waitForFonts } from './fonts';
 import { useSong } from './hooks/useSong';
@@ -15,7 +17,7 @@ import { CodeFlowScene } from './scenes/CodeFlowScene';
 
 export const SongComposition: React.FC = () => {
   const song = useSong();
-  const { fps } = useVideoConfig();
+  const { fps, durationInFrames } = useVideoConfig();
   const [fontsHandle] = useState(() => delayRender('Loading Google Fonts'));
 
   useEffect(() => {
@@ -65,11 +67,35 @@ export const SongComposition: React.FC = () => {
     );
   }
 
+  const firstLyricStart = song.lyrics.length > 0 ? song.lyrics[0].start : 4.0;
+  const lastLyricEnd =
+    song.lyrics.length > 0
+      ? song.lyrics[song.lyrics.length - 1].end
+      : Math.max(2, song.durationSec - 1.2);
+
+  const introDurSec = getBrandIntroDurationSec(firstLyricStart);
+  const introFrames = Math.min(durationInFrames, Math.max(1, Math.round(introDurSec * fps)));
+
+  const totalCompSec = durationInFrames / fps;
+  const outroStartSec = Math.min(
+    Math.max(lastLyricEnd + 0.85, song.durationSec - 0.35),
+    Math.max(0.5, totalCompSec - 2.35)
+  );
+  const outroFrom = Math.min(durationInFrames - 1, Math.max(0, Math.round(outroStartSec * fps)));
+  const outroFrames = Math.max(1, durationInFrames - outroFrom);
+  const outroDurSec = outroFrames / fps;
+
   if (song.videoStyle === 'codeFlow') {
     return (
       <AbsoluteFill style={{ backgroundColor: '#04050a' }}>
         {song.audioUrl && <Audio src={song.audioUrl} />}
         <CodeFlowScene />
+        <Sequence from={0} durationInFrames={introFrames}>
+          <BrandLogoIntro durationSec={introDurSec} />
+        </Sequence>
+        <Sequence from={outroFrom} durationInFrames={outroFrames}>
+          <BrandLogoOutro durationSec={outroDurSec} />
+        </Sequence>
       </AbsoluteFill>
     );
   }
@@ -81,7 +107,7 @@ export const SongComposition: React.FC = () => {
       {song.scenes.map((item, idx) => {
         const from = Math.max(0, Math.round(item.startSec * fps));
         const endFrame = Math.max(from + 1, Math.round(item.endSec * fps));
-        const durationInFrames = Math.max(1, endFrame - from);
+        const sceneDuration = Math.max(1, endFrame - from);
 
         const SceneComponent = SCENE_COMPONENTS[item.sceneId];
         if (!SceneComponent) return null;
@@ -90,7 +116,7 @@ export const SongComposition: React.FC = () => {
           <Sequence
             key={`${item.sceneId}-${idx}-${from}`}
             from={from}
-            durationInFrames={durationInFrames}
+            durationInFrames={sceneDuration}
           >
             <SceneComponent sceneIndex={idx} />
           </Sequence>
@@ -99,6 +125,13 @@ export const SongComposition: React.FC = () => {
 
       {/* 10-frame boundary transitions layered above scenes */}
       <TransitionLayer scenes={song.scenes} fps={fps} />
+
+      <Sequence from={0} durationInFrames={introFrames}>
+        <BrandLogoIntro durationSec={introDurSec} />
+      </Sequence>
+      <Sequence from={outroFrom} durationInFrames={outroFrames}>
+        <BrandLogoOutro durationSec={outroDurSec} />
+      </Sequence>
     </AbsoluteFill>
   );
 };
