@@ -9,6 +9,7 @@ import {
 } from 'remotion';
 import { BrandLogoIntro, getBrandIntroDurationSec } from './components/BrandLogoIntro';
 import { BrandLogoOutro } from './components/BrandLogoOutro';
+import { BrandWatermark } from './components/BrandWatermark';
 import { TransitionLayer } from './components/TransitionLayer';
 import { FONT_MONO, waitForFonts } from './fonts';
 import { useSong } from './hooks/useSong';
@@ -85,11 +86,21 @@ export const SongComposition: React.FC = () => {
   const outroFrames = Math.max(1, durationInFrames - outroFrom);
   const outroDurSec = outroFrames / fps;
 
+  // Watermark appears right after intro finishes dissolving and fades out just before outro starts
+  const wmFrom = Math.min(outroFrom, Math.max(0, introFrames - Math.round(0.15 * fps)));
+  const wmFrames = Math.max(0, outroFrom - wmFrom);
+  const wmDurSec = wmFrames / fps;
+
   if (song.videoStyle === 'codeFlow') {
     return (
       <AbsoluteFill style={{ backgroundColor: '#04050a' }}>
         {song.audioUrl && <Audio src={song.audioUrl} />}
         <CodeFlowScene />
+        {wmFrames > 15 && (
+          <Sequence from={wmFrom} durationInFrames={wmFrames}>
+            <BrandWatermark durationSec={wmDurSec} />
+          </Sequence>
+        )}
         <Sequence from={0} durationInFrames={introFrames}>
           <BrandLogoIntro durationSec={introDurSec} />
         </Sequence>
@@ -126,6 +137,11 @@ export const SongComposition: React.FC = () => {
       {/* 10-frame boundary transitions layered above scenes */}
       <TransitionLayer scenes={song.scenes} fps={fps} />
 
+      {wmFrames > 15 && (
+        <Sequence from={wmFrom} durationInFrames={wmFrames}>
+          <BrandWatermark durationSec={wmDurSec} />
+        </Sequence>
+      )}
       <Sequence from={0} durationInFrames={introFrames}>
         <BrandLogoIntro durationSec={introDurSec} />
       </Sequence>
