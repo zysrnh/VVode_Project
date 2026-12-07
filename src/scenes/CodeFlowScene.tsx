@@ -1115,8 +1115,8 @@ export const CodeFlowScene: React.FC = () => {
                     extrapolateRight: 'clamp',
                   });
 
-              // Subtle Editor Details:
-              // 1. Autocomplete dropdown ONLY on "Tak pernah ku mengerti" (or first non-error autocomplete line)
+              // Subtle Editor Detail:
+              // Autocomplete dropdown ONLY on "Tak pernah ku mengerti" (or first non-error autocomplete line)
               const isMengertiLine = /tak pernah ku mengerti/i.test(line.text);
               const showAutocomplete =
                 isActive &&
@@ -1126,10 +1126,6 @@ export const CodeFlowScene: React.FC = () => {
                 meta.autocomplete.length >= 2 &&
                 progress > 0.24 &&
                 progress < 0.92;
-
-              // 2. Red wavy underline + small subtle hint at the RIGHT END of emotional lines ("! cinta buta", "! tak terbalas")
-              const showErrorLens =
-                Boolean(meta.errorHint) && (!isActive || progress >= 0.72);
 
               // Transparent Dark-Blue Active Highlight Band + Subtle Edge Light
               const bandAlpha = activeStrength * (0.4 + glowLevel * 0.14) * outroGlowFade;
@@ -1192,7 +1188,7 @@ export const CodeFlowScene: React.FC = () => {
                         tokens,
                         revealedChars,
                         activeStrength * outroGlowFade,
-                        Boolean(meta.errorHint) && progress >= 0.58
+                        false
                       )}
 
                       {isActive && (
@@ -1228,25 +1224,6 @@ export const CodeFlowScene: React.FC = () => {
                       {autoCloseGhost && (
                         <span style={{ color: 'rgba(255, 224, 150, 0.3)' }}>
                           {autoCloseGhost}
-                        </span>
-                      )}
-
-                      {/* Subtle Error Hint at Right End of Emotional Line */}
-                      {showErrorLens && meta.errorHint && (
-                        <span
-                          style={{
-                            marginLeft: 28,
-                            fontSize: 23,
-                            color: 'rgba(248, 113, 113, 0.78)',
-                            opacity: activeStrength > 0.5 ? 0.82 : 0.35,
-                            fontStyle: 'italic',
-                            textShadow:
-                              activeStrength > 0.5
-                                ? '0 0 12px rgba(239,68,68,0.38)'
-                                : 'none',
-                          }}
-                        >
-                          {`! ${meta.errorHint}`}
                         </span>
                       )}
                     </div>
