@@ -9,6 +9,12 @@ import {
 } from 'remotion';
 import { getBrandIntroDurationSec } from '../components/BrandLogoIntro';
 import { FilmGrain } from '../components/FilmGrain';
+import {
+  computeShortcutOverlayStrength,
+  getShortcutSurfaceKind,
+  ShortcutSurface3D,
+  type ShortcutSurfaceKind,
+} from '../components/ShortcutSurface3D';
 import { FONT_MONO } from '../fonts';
 import { useSong } from '../hooks/useSong';
 import type { CodeLanguage, LyricLine } from '../types/song';
@@ -82,13 +88,13 @@ interface CameraShot {
 }
 
 const HEADER_CAMERA_SHOT: CameraShot = {
-  rotY: -18,
-  rotX: 12,
-  rotZ: -3.5,
+  rotY: -10,
+  rotX: 8,
+  rotZ: -1.8,
   scaleDelta: 0,
-  anchorX: 670,
-  perspX: 56,
-  perspY: 52,
+  anchorX: 540,
+  perspX: 50,
+  perspY: 50,
 };
 
 // Dynamic Multi-Angle 3D Camera Shot List: swings smoothly across Left, Right, Top-Down, Low-Angle Hero & Dutch Macro
@@ -119,7 +125,7 @@ function slugCamel(title: string): string {
     .filter(Boolean);
   if (words.length === 0) return 'untitledSong';
   return words
-    .slice(0, 3)
+    .slice(0, 6)
     .map((w, i) =>
       i === 0 ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()
     )
@@ -134,7 +140,7 @@ function slugSnake(title: string): string {
     .filter(Boolean);
   if (words.length === 0) return 'untitled_song';
   return words
-    .slice(0, 3)
+    .slice(0, 6)
     .map((w) => w.toLowerCase())
     .join('_');
 }
@@ -528,33 +534,39 @@ function renderEmotionalText(
         : `0 0 ${Math.round(32 + dramaLevel * 22)}px rgba(${palette.emotionalWordGlowRgb}, 0.9), 0 0 ${Math.round(
             12 + dramaLevel * 8
           )}px rgba(${palette.emotionalWordInnerRgb}, 0.64)`;
-      const selAlpha = selectionStrength * 0.28;
-      const selBorder = selectionStrength * 0.58;
+      const glowRgb = isFinalClimax ? palette.climaxGlowRgb : palette.emotionalWordGlowRgb;
+      const underlineAlpha = Math.min(1, selectionStrength * 0.92);
+      const underlineScaleX = Math.min(1, selectionStrength * 1.15);
       return (
         <span
           key={idx}
           style={{
+            position: 'relative',
+            display: 'inline-block',
             color: accentColor,
             fontWeight: 700,
             textShadow: accentGlow,
-            backgroundColor:
-              selAlpha > 0.01
-                ? `rgba(${isFinalClimax ? palette.climaxGlowRgb : palette.emotionalWordGlowRgb}, ${selAlpha.toFixed(
-                    3
-                  )})`
-                : 'transparent',
-            borderRadius: selAlpha > 0.01 ? 6 : 0,
-            padding: selAlpha > 0.01 ? '2px 7px' : 0,
-            margin: selAlpha > 0.01 ? '0 -3px' : 0,
-            boxShadow:
-              selBorder > 0.02
-                ? `inset 0 0 0 1px rgba(${
-                    isFinalClimax ? palette.climaxGlowRgb : palette.emotionalWordGlowRgb
-                  }, ${selBorder.toFixed(3)})`
-                : 'none',
           }}
         >
           {part}
+          {underlineAlpha > 0.02 && (
+            <span
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: -3,
+                height: 3,
+                borderRadius: 99,
+                transformOrigin: 'left center',
+                transform: `scaleX(${underlineScaleX.toFixed(3)})`,
+                opacity: underlineAlpha,
+                background: `linear-gradient(90deg, rgba(${glowRgb}, 0.25) 0%, rgba(${glowRgb}, 0.98) 50%, rgba(${palette.emotionalWordInnerRgb}, 0.95) 100%)`,
+                boxShadow: `0 0 14px 2px rgba(${glowRgb}, 0.85)`,
+                pointerEvents: 'none',
+              }}
+            />
+          )}
         </span>
       );
     }
@@ -935,35 +947,43 @@ export const CodeFlowScene: React.FC = () => {
   // - Smooth 0.76s 3D whip-glide + micro rack-focus pull between camera angles
   // - Adaptive anchorX & perspectiveOrigin so left/right flips always stay cleanly framed!
   // =========================================================================
-  const headerMinFocusX = EDITOR_PAD_LEFT + GUTTER_W + 250;
-  const headerCaretX = EDITOR_PAD_LEFT + GUTTER_W + headerSmoothPos * CHAR_W;
-  let focusX = Math.max(headerMinFocusX, headerCaretX);
+  const headerStartX = EDITOR_PAD_LEFT + GUTTER_W;
+  const headerMaxChars = Math.max(chrome.headerCode.length, chrome.commentLine.length);
+  const headerWidthPx = headerMaxChars * CHAR_W;
+  const headerCenterFocusX = headerStartX + headerWidthPx * 0.515;
+  const headerMinFocusX = headerCenterFocusX;
+  // Auto-fit header scale so even long full titles (e.g. async function hidupUntukmuMatiTanpamu(kamu) {)
+  // are 100% readable edge-to-edge before the camera smoothly dollies in for Line 1!
+  const headerTargetScale = Math.min(1.14, Math.max(0.54, 800 / Math.max(520, headerWidthPx)));
+  const headerScaleDelta = headerTargetScale - 1.32;
+
+  let focusX = headerCenterFocusX;
   let focusY = EDITOR_TOP_OFFSET + 1 * ROW_STEP + ROW_STEP / 2;
   let rackFocusBlur = 0;
 
   let shotRotY = HEADER_CAMERA_SHOT.rotY;
   let shotRotX = HEADER_CAMERA_SHOT.rotX;
   let shotRotZ = HEADER_CAMERA_SHOT.rotZ;
-  let shotScaleDelta = HEADER_CAMERA_SHOT.scaleDelta;
+  let shotScaleDelta = headerScaleDelta;
   let liveAnchorX = HEADER_CAMERA_SHOT.anchorX;
   let livePerspX = HEADER_CAMERA_SHOT.perspX;
   let livePerspY = HEADER_CAMERA_SHOT.perspY;
 
   for (let i = 0; i < codeEntries.length; i++) {
     const { line, meta } = codeEntries[i];
-    const transitionStart = Math.max(0, line.start - 0.28);
-    const transitionEnd = transitionStart + 0.76;
+    const transitionStart = Math.max(0, line.start - 0.42);
+    const transitionEnd = transitionStart + 1.18;
     if (timeSec < transitionStart) break;
 
     const glide = interpolate(timeSec, [transitionStart, transitionEnd], [0, 1], {
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
-      easing: Easing.inOut(Easing.cubic),
+      easing: Easing.bezier(0.37, 0, 0.22, 1),
     });
 
-    // Cinema lens rack-focus pull mid-angle swing (peaks ~2.1px then snaps razor sharp)
+    // Subtle cinema lens rack-focus pull mid-angle swing (soft 1.25px peak, zero harsh flash)
     if (glide > 0.01 && glide < 0.99) {
-      rackFocusBlur = Math.max(rackFocusBlur, Math.sin(glide * Math.PI) * 2.1);
+      rackFocusBlur = Math.max(rackFocusBlur, Math.sin(glide * Math.PI) * 1.25);
     }
 
     const rowIndex = i + 2;
@@ -1031,22 +1051,22 @@ export const CodeFlowScene: React.FC = () => {
     easing: Easing.inOut(Easing.sin),
   });
 
-  // Stronger cinema dolly push per new line (+7.2% -> smooth settle)
+  // Silky cinema dolly breath per new line (+4.6% -> butter-soft settle)
   let lineDollyBoost = 0;
   for (let i = 0; i < codeEntries.length - 1; i++) {
     const dt = timeSec - codeEntries[i].line.start;
-    if (dt >= -0.08 && dt <= 1.25) {
-      const up = interpolate(dt, [-0.08, 0.28], [0, 1], {
+    if (dt >= -0.18 && dt <= 1.5) {
+      const up = interpolate(dt, [-0.18, 0.42], [0, 1], {
         extrapolateLeft: 'clamp',
         extrapolateRight: 'clamp',
-        easing: Easing.out(Easing.cubic),
+        easing: Easing.inOut(Easing.sin),
       });
-      const settle = interpolate(dt, [0.28, 1.25], [1, 0], {
+      const settle = interpolate(dt, [0.42, 1.5], [1, 0], {
         extrapolateLeft: 'clamp',
         extrapolateRight: 'clamp',
-        easing: Easing.inOut(Easing.cubic),
+        easing: Easing.inOut(Easing.sin),
       });
-      lineDollyBoost = Math.max(lineDollyBoost, up * settle * 0.072);
+      lineDollyBoost = Math.max(lineDollyBoost, up * settle * 0.046);
     }
   }
 
@@ -1115,6 +1135,29 @@ export const CodeFlowScene: React.FC = () => {
   const flareAlpha =
     (activeIdx >= 0 ? 0.28 + dramaLevel * 0.34 + smoothMusicEnergy * 0.14 : 0.12) * outroGlowFade;
   const isFinalNow = activeIdx === lastIdx && lastIdx >= 0;
+
+  // Detect whether any 3D VS Code shortcut surface (`Ctrl+Shift+P`, `Ctrl+F`, `Ctrl+\``) is active right now
+  let activeShortcut: {
+    kind: ShortcutSurfaceKind;
+    idx: number;
+    line: LyricLine;
+    nextStart: number | null;
+    strength: number;
+  } | null = null;
+  for (let i = 0; i < codeEntries.length; i++) {
+    const kind = getShortcutSurfaceKind(i, codeEntries.length);
+    if (!kind) continue;
+    const nextStart = i < codeEntries.length - 1 ? codeEntries[i + 1].line.start : totalSec - 0.5;
+    const strength = computeShortcutOverlayStrength(codeEntries[i].line, timeSec, nextStart);
+    if (strength > (activeShortcut?.strength ?? 0.005)) {
+      activeShortcut = { kind, idx: i, line: codeEntries[i].line, nextStart, strength };
+    }
+  }
+  const shortcutStrength = activeShortcut ? activeShortcut.strength * outroGlowFade : 0;
+  const editorCamScale = camScale * (1 - shortcutStrength * 0.06);
+  const editorBlurTotal = rackFocusBlur + shortcutStrength * 3.6;
+  const editorDimOpacity = 1 - shortcutStrength * 0.62;
+  const effectiveFlareAlpha = flareAlpha * (1 - shortcutStrength * 0.72);
 
   // Dynamic spotlight vignette tightens inward as drama rises
   const vigInnerStop = Math.round(36 - dramaLevel * 13); // 36% -> 23%
@@ -1327,17 +1370,18 @@ export const CodeFlowScene: React.FC = () => {
             width: 2600,
             height: 3600,
             transformStyle: 'preserve-3d',
-            transformOrigin: `${liveAnchorX.toFixed(1)}px ${ANCHOR_Y}px`,
-            transform: `translate3d(${handheldX.toFixed(1)}px, ${handheldY.toFixed(
-              1
-            )}px, 0px) scale(${camScale.toFixed(4)}) rotateX(${camRotateX.toFixed(
+            transformOrigin: `${liveAnchorX.toFixed(2)}px ${ANCHOR_Y}px`,
+            transform: `translate3d(${handheldX.toFixed(2)}px, ${handheldY.toFixed(
               2
-            )}deg) rotateY(${camRotateY.toFixed(2)}deg) rotateZ(${camRotateZ.toFixed(
-              2
-            )}deg) translate3d(${(liveAnchorX - focusX).toFixed(1)}px, ${(
+            )}px, 0px) scale(${editorCamScale.toFixed(5)}) rotateX(${camRotateX.toFixed(
+              3
+            )}deg) rotateY(${camRotateY.toFixed(3)}deg) rotateZ(${camRotateZ.toFixed(
+              3
+            )}deg) translate3d(${(liveAnchorX - focusX).toFixed(2)}px, ${(
               ANCHOR_Y - focusY
-            ).toFixed(1)}px, 0px)`,
-            filter: rackFocusBlur > 0.08 ? `blur(${rackFocusBlur.toFixed(2)}px)` : 'none',
+            ).toFixed(2)}px, 0px)`,
+            filter: editorBlurTotal > 0.08 ? `blur(${editorBlurTotal.toFixed(2)}px)` : 'none',
+            opacity: editorDimOpacity,
           }}
         >
           {/* Physical 3D OLED Monitor Backplane (recessed -26px in Z-space with indent guides + sweeping glass glare) */}
@@ -1969,6 +2013,22 @@ export const CodeFlowScene: React.FC = () => {
         </div>
       </AbsoluteFill>
 
+      {/* Floating 3D Antigravity IDE Surfaces (Command Palette, Find Bar, Integrated Terminal) */}
+      {activeShortcut && (
+        <ShortcutSurface3D
+          kind={activeShortcut.kind}
+          line={activeShortcut.line}
+          lineIndex={activeShortcut.idx}
+          timeSec={timeSec}
+          nextLineStart={activeShortcut.nextStart}
+          fileName={chrome.fileName}
+          isEnglish={isEnglish}
+          palette={palette}
+          outroGlowFade={outroGlowFade}
+          caretBreathOpacity={caretBreathOpacity}
+        />
+      )}
+
       {/* Subtle Anamorphic Horizontal Optical Flare aligned with Active Caret Plane */}
       <div
         style={{
@@ -1979,7 +2039,7 @@ export const CodeFlowScene: React.FC = () => {
           height: 44,
           pointerEvents: 'none',
           zIndex: 25,
-          opacity: flareAlpha,
+          opacity: effectiveFlareAlpha,
           mixBlendMode: 'screen',
         }}
       >
