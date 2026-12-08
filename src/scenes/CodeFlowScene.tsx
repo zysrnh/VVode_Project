@@ -71,6 +71,46 @@ const BOKEH_FAR_COUNT = 16;
 const BOKEH_MID_COUNT = 14;
 const BOKEH_FORE_COUNT = 7;
 
+interface CameraShot {
+  rotY: number;
+  rotX: number;
+  rotZ: number;
+  scaleDelta: number;
+  anchorX: number;
+  perspX: number;
+  perspY: number;
+}
+
+const HEADER_CAMERA_SHOT: CameraShot = {
+  rotY: -18,
+  rotX: 12,
+  rotZ: -3.5,
+  scaleDelta: 0,
+  anchorX: 670,
+  perspX: 56,
+  perspY: 52,
+};
+
+// Dynamic Multi-Angle 3D Camera Shot List: swings smoothly across Left, Right, Top-Down, Low-Angle Hero & Dutch Macro
+const LINE_CAMERA_SHOTS: CameraShot[] = [
+  // 0: Reverse Right-3/4 Crossover
+  { rotY: 20, rotX: 9, rotZ: 4.0, scaleDelta: 0.03, anchorX: 595, perspX: 44, perspY: 50 },
+  // 1: High Top-Down Desk Angle (angled down from upper-left)
+  { rotY: -13, rotX: 21, rotZ: -4.2, scaleDelta: -0.02, anchorX: 675, perspX: 55, perspY: 44 },
+  // 2: Low-Angle Upward Hero (looking up from lower-right!)
+  { rotY: 16, rotX: -12, rotZ: 3.0, scaleDelta: 0.05, anchorX: 615, perspX: 46, perspY: 58 },
+  // 3: Tight Left-Side Macro Dutch (intense emotional close-up!)
+  { rotY: -24, rotX: 7, rotZ: -5.6, scaleDelta: 0.1, anchorX: 695, perspX: 58, perspY: 52 },
+  // 4: Wide Sweeping Right-Side Orbit (brief breath back + bold right angle)
+  { rotY: 22, rotX: 14, rotZ: 4.4, scaleDelta: -0.05, anchorX: 585, perspX: 42, perspY: 48 },
+  // 5: Low Left-Upward Tension (dramatic upward hero from left!)
+  { rotY: -17, rotX: -13, rotZ: -4.0, scaleDelta: 0.06, anchorX: 670, perspX: 56, perspY: 59 },
+  // 6: High Right-Down Diagonal (sweeping down from upper-right)
+  { rotY: 18, rotX: 18, rotZ: 3.5, scaleDelta: 0.02, anchorX: 605, perspX: 45, perspY: 45 },
+  // 7: Deep Left-Side Close Orbit
+  { rotY: -21, rotX: 10, rotZ: -4.8, scaleDelta: 0.07, anchorX: 685, perspX: 57, perspY: 51 },
+];
+
 function slugCamel(title: string): string {
   const words = title
     .replace(/[^a-zA-Z0-9\s]/g, ' ')
@@ -889,11 +929,11 @@ export const CodeFlowScene: React.FC = () => {
   }
 
   // =========================================================================
-  // CINEMATIC MACRO CARET-TRACKING CAMERA:
-  // - Smooth vertical scroll (~0.52s) + micro rack-focus pull between lines
-  // - Horizontal caret tracking (~65% width) + climax macro centering
-  // - Dramatic push-in crescendo (1.32x -> 1.68x) + per-line dolly (+7.2%)
-  // - Climax ("Aku mati tanpamu"): macro zoom to 1.96x with progressive dutch tilt!
+  // MULTI-ANGLE 3D CINEMA CAMERA CHOREOGRAPHY:
+  // - Swings dynamically between Left-3/4, Right-3/4, High Top-Down, Low-Angle Upward,
+  //   Tight Dutch Macro, and Climax Hero Orbit on every line transition!
+  // - Smooth 0.76s 3D whip-glide + micro rack-focus pull between camera angles
+  // - Adaptive anchorX & perspectiveOrigin so left/right flips always stay cleanly framed!
   // =========================================================================
   const headerMinFocusX = EDITOR_PAD_LEFT + GUTTER_W + 250;
   const headerCaretX = EDITOR_PAD_LEFT + GUTTER_W + headerSmoothPos * CHAR_W;
@@ -901,10 +941,18 @@ export const CodeFlowScene: React.FC = () => {
   let focusY = EDITOR_TOP_OFFSET + 1 * ROW_STEP + ROW_STEP / 2;
   let rackFocusBlur = 0;
 
+  let shotRotY = HEADER_CAMERA_SHOT.rotY;
+  let shotRotX = HEADER_CAMERA_SHOT.rotX;
+  let shotRotZ = HEADER_CAMERA_SHOT.rotZ;
+  let shotScaleDelta = HEADER_CAMERA_SHOT.scaleDelta;
+  let liveAnchorX = HEADER_CAMERA_SHOT.anchorX;
+  let livePerspX = HEADER_CAMERA_SHOT.perspX;
+  let livePerspY = HEADER_CAMERA_SHOT.perspY;
+
   for (let i = 0; i < codeEntries.length; i++) {
     const { line, meta } = codeEntries[i];
-    const transitionStart = Math.max(0, line.start - 0.24);
-    const transitionEnd = transitionStart + 0.64;
+    const transitionStart = Math.max(0, line.start - 0.28);
+    const transitionEnd = transitionStart + 0.76;
     if (timeSec < transitionStart) break;
 
     const glide = interpolate(timeSec, [transitionStart, transitionEnd], [0, 1], {
@@ -913,9 +961,9 @@ export const CodeFlowScene: React.FC = () => {
       easing: Easing.inOut(Easing.cubic),
     });
 
-    // Subtle cinema lens rack-focus pull mid-transition (peaks ~1.75px then snaps razor sharp)
+    // Cinema lens rack-focus pull mid-angle swing (peaks ~2.1px then snaps razor sharp)
     if (glide > 0.01 && glide < 0.99) {
-      rackFocusBlur = Math.max(rackFocusBlur, Math.sin(glide * Math.PI) * 1.75);
+      rackFocusBlur = Math.max(rackFocusBlur, Math.sin(glide * Math.PI) * 2.1);
     }
 
     const rowIndex = i + 2;
@@ -934,7 +982,7 @@ export const CodeFlowScene: React.FC = () => {
     const lineStartX = EDITOR_PAD_LEFT + GUTTER_W + indentPx;
     const liveCaretX = lineStartX + smoothCharPos * CHAR_W;
 
-    // On final climax line, pull framing slightly centered so the whole hero phrase breathes at 1.96x macro!
+    // On final climax line, pull framing centered & sweep a slow low-angle hero orbit across the phrase!
     const climaxCenterBias = isFinal ? -95 : 0;
     const lineMinFocusX = lineStartX + (isFinal ? 200 : 235);
     const lineTargetX = Math.max(lineMinFocusX, liveCaretX + climaxCenterBias);
@@ -942,12 +990,42 @@ export const CodeFlowScene: React.FC = () => {
 
     focusX = focusX + (lineTargetX - focusX) * glide;
     focusY = focusY + (lineTargetY - focusY) * glide;
+
+    // Pick distinct 3D shot angle for this line (or slow hero orbit for final climax line)
+    let targetShot: CameraShot;
+    if (isFinal) {
+      const climaxOrbit = interpolate(
+        timeSec,
+        [line.start, Math.max(line.start + 0.8, line.end + 0.6)],
+        [0, 1],
+        { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.inOut(Easing.sin) }
+      );
+      targetShot = {
+        rotY: -15 + climaxOrbit * 24, // Sweeps smoothly from -15° left -> +9° right across climax!
+        rotX: -11 + climaxOrbit * 8,  // Dramatic low-angle upward hero settling smoothly!
+        rotZ: -3.2 + climaxOrbit * 3.8,
+        scaleDelta: 0,
+        anchorX: 635,
+        perspX: 50,
+        perspY: 55,
+      };
+    } else {
+      targetShot = LINE_CAMERA_SHOTS[i % LINE_CAMERA_SHOTS.length];
+    }
+
+    shotRotY = shotRotY + (targetShot.rotY - shotRotY) * glide;
+    shotRotX = shotRotX + (targetShot.rotX - shotRotX) * glide;
+    shotRotZ = shotRotZ + (targetShot.rotZ - shotRotZ) * glide;
+    shotScaleDelta = shotScaleDelta + (targetShot.scaleDelta - shotScaleDelta) * glide;
+    liveAnchorX = liveAnchorX + (targetShot.anchorX - liveAnchorX) * glide;
+    livePerspX = livePerspX + (targetShot.perspX - livePerspX) * glide;
+    livePerspY = livePerspY + (targetShot.perspY - livePerspY) * glide;
   }
 
   const smoothRow = (focusY - EDITOR_TOP_OFFSET - ROW_STEP / 2) / ROW_STEP;
 
-  // Dramatic continuous push-in crescendo (1.32x -> 1.68x)
-  const continuousPushIn = interpolate(songProgress, [0, 1], [1.32, 1.68], {
+  // Dramatic continuous push-in crescendo (1.32x -> 1.66x) + per-shot zoom rhythm
+  const continuousPushIn = interpolate(songProgress, [0, 1], [1.32, 1.66], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: Easing.inOut(Easing.sin),
@@ -983,7 +1061,7 @@ export const CodeFlowScene: React.FC = () => {
         [0, 1, 1, 0],
         { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
       );
-      midClimaxBoost = Math.max(midClimaxBoost, inPeak * 0.17);
+      midClimaxBoost = Math.max(midClimaxBoost, inPeak * 0.15);
     }
   }
 
@@ -995,26 +1073,18 @@ export const CodeFlowScene: React.FC = () => {
           easing: Easing.inOut(Easing.cubic),
         })
       : 0;
-  const preFinalScale = continuousPushIn + lineDollyBoost + midClimaxBoost;
+  const preFinalScale = continuousPushIn + shotScaleDelta + lineDollyBoost + midClimaxBoost;
   const camScale = preFinalScale + (1.96 - preFinalScale) * finalClimaxRamp;
 
-  // Dynamic 3D angled macro camera rig:
-  // True three-quarter monitor perspective orbiting smoothly across phrases,
-  // deepening on emotional surges, and sweeping into a dramatic low-angle climax hero shot!
-  const handheldX = Math.sin(timeSec * 0.5) * 10 + Math.cos(timeSec * 0.27) * 5;
-  const handheldY = Math.cos(timeSec * 0.41) * 7.5 + Math.sin(timeSec * 0.23) * 3.5;
-  const orbitWaveY = Math.sin(songProgress * Math.PI * 2.2) * 5.2;
-  const orbitWaveX = Math.cos(songProgress * Math.PI * 1.8) * 2.8;
-  const phraseTiltPulse = lineDollyBoost * 52; // subtle dynamic angle shift on each new phrase (~+3.7°)
-  const camRotateY =
-    -17.5 + orbitWaveY - dramaLevel * 4.2 + finalClimaxRamp * 6.5 + Math.sin(timeSec * 0.22) * 1.4;
-  const camRotateX =
-    11.5 + orbitWaveX + dramaLevel * 2.8 - finalClimaxRamp * 6.2 + Math.cos(timeSec * 0.24) * 1.1;
-  const camRotateZ =
-    -3.2 - dramaLevel * 1.8 + finalClimaxRamp * 1.6 + phraseTiltPulse * 0.28 + Math.sin(timeSec * 0.21) * 0.7;
+  // Living Steadicam micro-drift layered on top of the active multi-angle 3D shot
+  const handheldX = Math.sin(timeSec * 0.5) * 9 + Math.cos(timeSec * 0.27) * 4.5;
+  const handheldY = Math.cos(timeSec * 0.41) * 7 + Math.sin(timeSec * 0.23) * 3;
+  const camRotateY = shotRotY + Math.sin(timeSec * 0.42) * 2.2;
+  const camRotateX = shotRotX + Math.cos(timeSec * 0.36) * 1.6;
+  const camRotateZ = shotRotZ + Math.sin(timeSec * 0.31) * 0.85;
 
-  // Sweeping physical glass glare position tied to camera orbit angle
-  const glassGlarePos = 22 + (camRotateY + 22) * 3.1 + songProgress * 28;
+  // Sweeping physical glass glare position tied to live 3D camera yaw angle
+  const glassGlarePos = 50 + camRotateY * 2.2 + Math.sin(songProgress * Math.PI * 2) * 14;
 
   // 3-Layer Parallax (Far 0.18x, Mid 0.42x, Foreground Bokeh 1.38x)
   const deltaX = focusX - headerMinFocusX;
@@ -1241,11 +1311,11 @@ export const CodeFlowScene: React.FC = () => {
         })}
       </AbsoluteFill>
 
-      {/* FOREGROUND 3D ANGLED MACRO CAMERA STAGE (perspective 720px + true preserve-3d Z-depth) */}
+      {/* FOREGROUND 3D MULTI-ANGLE MACRO CAMERA STAGE (perspective 720px + dynamic perspectiveOrigin + preserve-3d) */}
       <AbsoluteFill
         style={{
           perspective: 720,
-          perspectiveOrigin: '54% 52%',
+          perspectiveOrigin: `${livePerspX.toFixed(1)}% ${livePerspY.toFixed(1)}%`,
           overflow: 'hidden',
         }}
       >
@@ -1257,14 +1327,14 @@ export const CodeFlowScene: React.FC = () => {
             width: 2600,
             height: 3600,
             transformStyle: 'preserve-3d',
-            transformOrigin: `${ANCHOR_X}px ${ANCHOR_Y}px`,
+            transformOrigin: `${liveAnchorX.toFixed(1)}px ${ANCHOR_Y}px`,
             transform: `translate3d(${handheldX.toFixed(1)}px, ${handheldY.toFixed(
               1
             )}px, 0px) scale(${camScale.toFixed(4)}) rotateX(${camRotateX.toFixed(
               2
             )}deg) rotateY(${camRotateY.toFixed(2)}deg) rotateZ(${camRotateZ.toFixed(
               2
-            )}deg) translate3d(${(ANCHOR_X - focusX).toFixed(1)}px, ${(
+            )}deg) translate3d(${(liveAnchorX - focusX).toFixed(1)}px, ${(
               ANCHOR_Y - focusY
             ).toFixed(1)}px, 0px)`,
             filter: rackFocusBlur > 0.08 ? `blur(${rackFocusBlur.toFixed(2)}px)` : 'none',
