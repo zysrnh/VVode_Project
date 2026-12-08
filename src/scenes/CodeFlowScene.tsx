@@ -845,11 +845,11 @@ export const CodeFlowScene: React.FC = () => {
     ) * outroGlowFade;
   const glowLevel = Math.min(1.15, (baseClimaxGlow * 0.78 + smoothMusicEnergy * 0.32) * outroGlowFade);
 
-  // Header finishes calmly right as the brand intro dissolves, leaving a clean breath before line 0
-  const headerStartSec = Math.max(0.15, brandIntroDur - 1.15);
+  // Header finishes calmly right as the brand+album intro dissolves, leaving a clean breath before line 0
+  const headerStartSec = Math.max(0.15, brandIntroDur - 1.1);
   const headerEndSec = Math.max(
     headerStartSec + 0.75,
-    Math.min(brandIntroDur + 0.35, firstLyricStart - 0.65)
+    Math.min(brandIntroDur + 0.3, firstLyricStart - 0.45)
   );
   const headerProgress = interpolate(timeSec, [headerStartSec, headerEndSec], [0, 1], {
     extrapolateLeft: 'clamp',

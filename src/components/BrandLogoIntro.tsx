@@ -1,6 +1,14 @@
 import React from 'react';
-import { AbsoluteFill, Easing, interpolate, useCurrentFrame, useVideoConfig } from 'remotion';
-import { FONT_BRAND } from '../fonts';
+import {
+  AbsoluteFill,
+  Easing,
+  Img,
+  interpolate,
+  useCurrentFrame,
+  useVideoConfig,
+} from 'remotion';
+import { FONT_BRAND, FONT_INTER } from '../fonts';
+import { useSong } from '../hooks/useSong';
 
 export const BRAND_HALF_PATH =
   'M 38 22 L 62 22 Q 75.5 22 69.5 33 L 36.8 93 A 5.25 5.25 0 0 1 27.6 88 L 45.6 55 Q 49.4 48 41 48 L 27 48 Q 18.5 48 23 39.7 L 28.8 29 Q 32.6 22 38 22 Z';
@@ -18,14 +26,16 @@ const WORDMARK_LETTERS = [
 const EASE_TRACE = Easing.bezier(0.55, 0, 0.25, 1);
 const EASE_WIPE = Easing.bezier(0.22, 1, 0.36, 1);
 const EASE_GLIDE = Easing.bezier(0.12, 0.92, 0.24, 1);
+const EASE_CARD_IN = Easing.bezier(0.16, 1, 0.3, 1);
 
 export function getBrandIntroDurationSec(firstLyricStart: number): number {
-  if (firstLyricStart <= 0) return 3.2;
-  // For songs whose vocals enter early (< 5s), finish intro cleanly ~1.05s before first vocal
+  if (firstLyricStart <= 0) return 3.6;
+  // Early-vocal songs (< 5s, e.g. The Cure at 3.25s): crisp unified opening with clean breath before vocal
   if (firstLyricStart < 5.0) {
-    return Math.max(1.85, Math.min(2.25, firstLyricStart - 1.05));
+    return Math.max(2.0, Math.min(2.48, firstLyricStart - 0.77));
   }
-  return Math.max(2.35, Math.min(3.4, firstLyricStart - 0.55));
+  // Longer instrumental intros (e.g. Noah at 6.35s): generous cinematic hold before dissolving into code
+  return Math.max(3.2, Math.min(4.2, firstLyricStart - 1.9));
 }
 
 interface BrandLogoIntroProps {
@@ -33,15 +43,19 @@ interface BrandLogoIntroProps {
 }
 
 /**
- * 1:1 frame-accurate Remotion port of `intrance-z-ysrnh-1b-trace-fill.svg`.
- * Driven deterministically by `useCurrentFrame()` so 60fps renders never freeze.
+ * Unified Opening Screen:
+ * - 1:1 frame-accurate Z.YSRNH Trace & Fill brand mark + wordmark
+ * - Square Album Cover Art + blurred ambient cover aura + clean Title & Artist (no filename pill)
+ * Appears together cleanly at frame 0, then exits via cinema rack-focus push into the code editor.
  */
 export const BrandLogoIntro: React.FC<BrandLogoIntroProps> = ({ durationSec }) => {
+  const song = useSong();
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const realT = frame / fps;
-  // Slightly tighten trace/wordmark tempo when intro window is compact so it holds cleanly before exit
-  const animSpeed = durationSec < 2.6 ? 1.32 : 1.0;
+
+  // Tighten internal trace/reveal slightly on shorter intros so everything settles cleanly before dissolve
+  const animSpeed = durationSec < 2.8 ? 1.28 : 1.0;
   const t = realT * animSpeed;
 
   // 1. Trace stroke 1 (cream half): draw 0.06s -> 0.84s, fade 0.96s -> 1.24s
@@ -93,31 +107,63 @@ export const BrandLogoIntro: React.FC<BrandLogoIntroProps> = ({ durationSec }) =
     easing: EASE_WIPE,
   });
 
-  // 5. Smooth cinematic exit dissolve into the code editor (uses real seconds)
-  const exitStart = Math.max(1.45, durationSec - 0.58);
+  // 5. Album cover + title/artist appear TOGETHER smoothly alongside the logo
+  const coverIn = interpolate(t, [0.08, 0.92], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+    easing: EASE_CARD_IN,
+  });
+  const coverY = (1 - coverIn) * 30;
+  const coverBlurIn = (1 - coverIn) * 10;
+  const coverSlowZoom = interpolate(realT, [0, durationSec], [0.95, 1.035], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+    easing: Easing.out(Easing.sin),
+  });
+  const coverTilt = interpolate(realT, [0, durationSec], [-0.9, 0.7], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+
+  const metaIn = interpolate(t, [0.28, 1.08], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+    easing: EASE_CARD_IN,
+  });
+  const metaY = (1 - metaIn) * 20;
+
+  // 6. Smooth unified cinema rack-focus push dissolve into the code editor
+  const exitDur = durationSec < 2.8 ? 0.56 : 0.7;
+  const exitStart = Math.max(1.5, durationSec - exitDur);
   const exitProgress = interpolate(realT, [exitStart, durationSec], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: Easing.inOut(Easing.cubic),
   });
   const containerOpacity = 1 - exitProgress;
-  const logoScale =
-    interpolate(realT, [0, durationSec], [0.97, 1.03], {
+  const stageScale =
+    interpolate(realT, [0, durationSec], [0.985, 1.02], {
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
       easing: Easing.out(Easing.sin),
     }) +
-    exitProgress * 0.05;
-  const exitBlur = exitProgress * 6;
+    exitProgress * 0.085;
+  const exitBlur = exitProgress * 11;
 
-  // Ambient glow intensifies as the fill wipes in, then fades with exit
-  const glowAlpha =
-    interpolate(realT, [0.18, Math.min(1.2, exitStart - 0.1), exitStart, durationSec], [0.05, 0.2, 0.16, 0], {
+  // Ambient aura intensifies as cover & logo appear, then melts away with exit
+  const auraAlpha = interpolate(
+    realT,
+    [0.05, Math.min(1.1, exitStart - 0.1), exitStart, durationSec],
+    [0.04, 0.24, 0.22, 0],
+    {
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
-    });
+    }
+  );
 
   if (containerOpacity <= 0.001) return null;
+
+  const titleFontSize = song.title.length > 22 ? 38 : song.title.length > 15 ? 42 : 48;
 
   return (
     <AbsoluteFill
@@ -126,112 +172,213 @@ export const BrandLogoIntro: React.FC<BrandLogoIntroProps> = ({ durationSec }) =
         opacity: containerOpacity,
         justifyContent: 'center',
         alignItems: 'center',
+        overflow: 'hidden',
         zIndex: 90,
         pointerEvents: 'none',
       }}
     >
-      {/* Subtle warm cream & deep crimson ambient glow behind logo */}
-      <div
+      {/* Full-bleed blurred album cover color aura in the darkroom */}
+      {song.cover && (
+        <AbsoluteFill
+          style={{
+            opacity: auraAlpha,
+            transform: `scale(${(1.32 + exitProgress * 0.1).toFixed(3)})`,
+            filter: 'blur(72px) saturate(1.25)',
+          }}
+        >
+          <Img
+            src={song.cover}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+            }}
+          />
+        </AbsoluteFill>
+      )}
+
+      {/* Subtle darkroom cinema vignette */}
+      <AbsoluteFill
         style={{
-          position: 'absolute',
-          left: '50%',
-          top: '47%',
-          width: 760,
-          height: 540,
-          transform: 'translate(-50%, -50%)',
-          background: `radial-gradient(ellipse at 45% 42%, rgba(239, 223, 197, ${(
-            glowAlpha * 0.72
-          ).toFixed(3)}) 0%, rgba(143, 11, 19, ${(glowAlpha * 0.65).toFixed(
-            3
-          )}) 45%, transparent 74%)`,
-          filter: 'blur(84px)',
+          background:
+            'radial-gradient(ellipse 74% 64% at 50% 48%, rgba(5,6,10,0.34) 0%, rgba(5,6,10,0.78) 62%, rgba(2,3,6,0.97) 100%)',
         }}
       />
 
-      {/* Centered Z.YSRNH Stacked Trace & Fill Vector Logo */}
+      {/* Unified Center Composition: Z.YSRNH Logo + Album Art + Title & Artist */}
       <div
         style={{
-          transform: `translateY(-40px) scale(${logoScale.toFixed(4)})`,
-          filter:
-            exitBlur > 0.1
-              ? `blur(${exitBlur.toFixed(2)}px) drop-shadow(0 0 28px rgba(239, 223, 197, 0.18))`
-              : 'drop-shadow(0 0 28px rgba(239, 223, 197, 0.18))',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          transform: `translateY(-24px) scale(${stageScale.toFixed(4)})`,
+          filter: exitBlur > 0.12 ? `blur(${exitBlur.toFixed(2)}px)` : 'none',
+          paddingLeft: 64,
+          paddingRight: 64,
         }}
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 220 165"
-          width={640}
-          height={480}
-          role="img"
-          aria-label="Z.YSRNH Stacked Trace & Fill"
+        {/* Top: Z.YSRNH Trace & Fill Brand Logo */}
+        <div
+          style={{
+            marginBottom: 24,
+            filter: 'drop-shadow(0 0 24px rgba(239, 223, 197, 0.2))',
+          }}
         >
-          <defs>
-            <path id="brand-intro-half" d={BRAND_HALF_PATH} />
-            <clipPath id="brand-intro-tc1">
-              <rect x={0} y={clip1Y} width={120} height={120} />
-            </clipPath>
-            <clipPath id="brand-intro-tc2">
-              <rect x={0} y={clip2Y} width={120} height={120} />
-            </clipPath>
-            <clipPath id="brand-intro-wclip">
-              <rect x={26 + wordmarkWipeX} y={116} width={168} height={30} />
-            </clipPath>
-          </defs>
-
-          <g transform="translate(60, 8) scale(0.83)">
-            <g clipPath="url(#brand-intro-tc1)">
-              <use href="#brand-intro-half" fill="#EFDFC5" />
-            </g>
-            <g clipPath="url(#brand-intro-tc2)">
-              <use href="#brand-intro-half" fill="#8F0B13" transform="rotate(180 60 60)" />
-            </g>
-            <use
-              href="#brand-intro-half"
-              fill="none"
-              stroke="#EFDFC5"
-              strokeWidth={1.8}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeDasharray={295}
-              strokeDashoffset={stroke1Offset}
-              opacity={stroke1Opacity}
-            />
-            <use
-              href="#brand-intro-half"
-              transform="rotate(180 60 60)"
-              fill="none"
-              stroke="#EFDFC5"
-              strokeWidth={1.8}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeDasharray={295}
-              strokeDashoffset={stroke2Offset}
-              opacity={stroke2Opacity}
-            />
-          </g>
-
-          <g
-            clipPath="url(#brand-intro-wclip)"
-            fontFamily={`${FONT_BRAND}, system-ui, sans-serif`}
-            fontWeight={700}
-            fontSize={20}
-            textAnchor="middle"
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 220 165"
+            width={296}
+            height={222}
+            role="img"
+            aria-label="Z.YSRNH Stacked Trace & Fill"
           >
-            {WORDMARK_LETTERS.map((item) => {
-              const dx = interpolate(t, [item.delay, item.delay + 0.42], [-6, 0], {
-                extrapolateLeft: 'clamp',
-                extrapolateRight: 'clamp',
-                easing: EASE_GLIDE,
-              });
-              return (
-                <text key={item.char} x={item.x + dx} y={142} fill={item.fill}>
-                  {item.char}
-                </text>
-              );
-            })}
-          </g>
-        </svg>
+            <defs>
+              <path id="brand-intro-half" d={BRAND_HALF_PATH} />
+              <clipPath id="brand-intro-tc1">
+                <rect x={0} y={clip1Y} width={120} height={120} />
+              </clipPath>
+              <clipPath id="brand-intro-tc2">
+                <rect x={0} y={clip2Y} width={120} height={120} />
+              </clipPath>
+              <clipPath id="brand-intro-wclip">
+                <rect x={26 + wordmarkWipeX} y={116} width={168} height={30} />
+              </clipPath>
+            </defs>
+
+            <g transform="translate(60, 8) scale(0.83)">
+              <g clipPath="url(#brand-intro-tc1)">
+                <use href="#brand-intro-half" fill="#EFDFC5" />
+              </g>
+              <g clipPath="url(#brand-intro-tc2)">
+                <use href="#brand-intro-half" fill="#8F0B13" transform="rotate(180 60 60)" />
+              </g>
+              <use
+                href="#brand-intro-half"
+                fill="none"
+                stroke="#EFDFC5"
+                strokeWidth={1.8}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeDasharray={295}
+                strokeDashoffset={stroke1Offset}
+                opacity={stroke1Opacity}
+              />
+              <use
+                href="#brand-intro-half"
+                transform="rotate(180 60 60)"
+                fill="none"
+                stroke="#EFDFC5"
+                strokeWidth={1.8}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeDasharray={295}
+                strokeDashoffset={stroke2Offset}
+                opacity={stroke2Opacity}
+              />
+            </g>
+
+            <g
+              clipPath="url(#brand-intro-wclip)"
+              fontFamily={`${FONT_BRAND}, system-ui, sans-serif`}
+              fontWeight={700}
+              fontSize={20}
+              textAnchor="middle"
+            >
+              {WORDMARK_LETTERS.map((item) => {
+                const dx = interpolate(t, [item.delay, item.delay + 0.42], [-6, 0], {
+                  extrapolateLeft: 'clamp',
+                  extrapolateRight: 'clamp',
+                  easing: EASE_GLIDE,
+                });
+                return (
+                  <text key={item.char} x={item.x + dx} y={142} fill={item.fill}>
+                    {item.char}
+                  </text>
+                );
+              })}
+            </g>
+          </svg>
+        </div>
+
+        {/* Center Hero: Square Album Cover Art */}
+        {song.cover && (
+          <div
+            style={{
+              position: 'relative',
+              width: 430,
+              height: 430,
+              borderRadius: 16,
+              overflow: 'hidden',
+              opacity: coverIn,
+              transform: `translateY(${coverY.toFixed(1)}px) scale(${coverSlowZoom.toFixed(
+                4
+              )}) rotate(${coverTilt.toFixed(2)}deg)`,
+              filter: coverBlurIn > 0.15 ? `blur(${coverBlurIn.toFixed(2)}px)` : 'none',
+              border: '1px solid rgba(255, 255, 255, 0.18)',
+              boxShadow:
+                '0 34px 96px rgba(0, 0, 0, 0.88), 0 0 64px rgba(239, 223, 197, 0.08)',
+              marginBottom: 34,
+            }}
+          >
+            <Img
+              src={song.cover}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+              }}
+            />
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                boxShadow:
+                  'inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -24px 44px rgba(0, 0, 0, 0.32)',
+                borderRadius: 16,
+              }}
+            />
+          </div>
+        )}
+
+        {/* Bottom Meta: Clean Song Title + Artist */}
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            textAlign: 'center',
+            opacity: metaIn,
+            transform: `translateY(${metaY.toFixed(1)}px)`,
+          }}
+        >
+          <div
+            style={{
+              fontFamily: FONT_INTER,
+              fontWeight: 700,
+              fontSize: titleFontSize,
+              lineHeight: 1.16,
+              color: '#f8fafc',
+              letterSpacing: '-0.02em',
+              textShadow: '0 6px 28px rgba(0, 0, 0, 0.8)',
+              maxWidth: 860,
+              marginBottom: 10,
+            }}
+          >
+            {song.title}
+          </div>
+
+          <div
+            style={{
+              fontFamily: FONT_INTER,
+              fontWeight: 500,
+              fontSize: 28,
+              color: 'rgba(226, 232, 240, 0.74)',
+              letterSpacing: '0.01em',
+            }}
+          >
+            {song.artist}
+          </div>
+        </div>
       </div>
     </AbsoluteFill>
   );

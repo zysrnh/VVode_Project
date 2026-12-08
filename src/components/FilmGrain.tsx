@@ -7,6 +7,30 @@ interface FilmGrainProps {
   grainOpacity?: number;
 }
 
+// Build a deterministic 128x128 pure-vector grain speck tile ONCE at module load
+// (NO SVG <filter> / feTurbulence -> zero CPU noise stalls, pure GPU tiled blit!)
+function buildFastGrainTileUrl(): string {
+  let state = 133791;
+  const nextRand = () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+  let rects = '';
+  for (let i = 0; i < 320; i++) {
+    const x = Math.floor(nextRand() * 128);
+    const y = Math.floor(nextRand() * 128);
+    const w = nextRand() > 0.72 ? 2 : 1;
+    const h = nextRand() > 0.72 ? 2 : 1;
+    const shade = Math.floor(140 + nextRand() * 115);
+    const alpha = (0.18 + nextRand() * 0.55).toFixed(2);
+    rects += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="rgb(${shade},${shade},${shade})" fill-opacity="${alpha}"/>`;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128">${rects}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+const FAST_GRAIN_URL = buildFastGrainTileUrl();
+
 export const FilmGrain: React.FC<FilmGrainProps> = ({
   energy,
   dark = true,
@@ -14,8 +38,11 @@ export const FilmGrain: React.FC<FilmGrainProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  // Step seed at ~15Hz cinema film texture regardless of 30fps or 60fps render
-  const seed = (Math.floor((frame / Math.max(1, fps)) * 15) % 97) + 1;
+  // Step tile offset deterministically at ~15Hz cinema film texture
+  const step = Math.floor((frame / Math.max(1, fps)) * 15);
+  const offsetX = (step * 47) % 128;
+  const offsetY = (step * 83) % 128;
+
   // Audio-reactive vignette pulse +-3%
   const vignetteStrength = dark
     ? Math.max(0.28, Math.min(0.65, 0.44 + (energy - 0.5) * 0.06))
@@ -23,31 +50,19 @@ export const FilmGrain: React.FC<FilmGrainProps> = ({
 
   return (
     <AbsoluteFill style={{ pointerEvents: 'none', zIndex: 40 }}>
-      {/* SVG feTurbulence Film Grain */}
-      <svg
-        width="1080"
-        height="1920"
+      {/* Ultra-fast zero-filter tiled grain overlay */}
+      <div
         style={{
           position: 'absolute',
           inset: 0,
-          width: '100%',
-          height: '100%',
-          opacity: grainOpacity,
+          backgroundImage: FAST_GRAIN_URL,
+          backgroundRepeat: 'repeat',
+          backgroundSize: '128px 128px',
+          backgroundPosition: `${offsetX}px ${offsetY}px`,
+          opacity: Math.min(0.22, grainOpacity * 2.1),
           mixBlendMode: dark ? 'screen' : 'multiply',
         }}
-      >
-        <filter id={`film-grain-${seed}`}>
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.78"
-            numOctaves={2}
-            seed={seed}
-            stitchTiles="stitch"
-          />
-          <feColorMatrix type="saturate" values="0" />
-        </filter>
-        <rect width="1080" height="1920" filter={`url(#film-grain-${seed})`} />
-      </svg>
+      />
 
       {/* Soft audio-reactive vignette */}
       <div
