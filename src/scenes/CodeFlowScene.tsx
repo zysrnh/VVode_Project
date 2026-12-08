@@ -472,7 +472,8 @@ function renderEmotionalText(
   activeStrength: number,
   dramaLevel: number,
   isFinalClimax: boolean,
-  palette: ScenePalette
+  palette: ScenePalette,
+  selectionStrength = 0
 ): React.ReactNode {
   if (activeStrength <= 0.35) return text;
   const parts = text.split(/([A-Za-z]+)/g);
@@ -487,6 +488,8 @@ function renderEmotionalText(
         : `0 0 ${Math.round(32 + dramaLevel * 22)}px rgba(${palette.emotionalWordGlowRgb}, 0.9), 0 0 ${Math.round(
             12 + dramaLevel * 8
           )}px rgba(${palette.emotionalWordInnerRgb}, 0.64)`;
+      const selAlpha = selectionStrength * 0.28;
+      const selBorder = selectionStrength * 0.58;
       return (
         <span
           key={idx}
@@ -494,6 +497,21 @@ function renderEmotionalText(
             color: accentColor,
             fontWeight: 700,
             textShadow: accentGlow,
+            backgroundColor:
+              selAlpha > 0.01
+                ? `rgba(${isFinalClimax ? palette.climaxGlowRgb : palette.emotionalWordGlowRgb}, ${selAlpha.toFixed(
+                    3
+                  )})`
+                : 'transparent',
+            borderRadius: selAlpha > 0.01 ? 6 : 0,
+            padding: selAlpha > 0.01 ? '2px 7px' : 0,
+            margin: selAlpha > 0.01 ? '0 -3px' : 0,
+            boxShadow:
+              selBorder > 0.02
+                ? `inset 0 0 0 1px rgba(${
+                    isFinalClimax ? palette.climaxGlowRgb : palette.emotionalWordGlowRgb
+                  }, ${selBorder.toFixed(3)})`
+                : 'none',
           }}
         >
           {part}
@@ -520,7 +538,8 @@ function renderSlicedTokens(
   activeStrength: number,
   palette: ScenePalette,
   dramaLevel = 0,
-  isFinalClimax = false
+  isFinalClimax = false,
+  selectionStrength = 0
 ): React.ReactNode[] {
   let remaining = maxChars;
   const out: React.ReactNode[] = [];
@@ -554,7 +573,8 @@ function renderSlicedTokens(
               activeStrength,
               dramaLevel,
               isFinalClimax,
-              palette
+              palette,
+              selectionStrength
             )
           : slice}
       </span>
@@ -978,13 +998,23 @@ export const CodeFlowScene: React.FC = () => {
   const preFinalScale = continuousPushIn + lineDollyBoost + midClimaxBoost;
   const camScale = preFinalScale + (1.96 - preFinalScale) * finalClimaxRamp;
 
-  // Organic handheld drift + progressive dutch tilt (builds smoothly from ~1.3° calm to ~3.2° climax)
-  const handheldX = Math.sin(timeSec * 0.48) * 9 + Math.cos(timeSec * 0.26) * 4.5;
-  const handheldY = Math.cos(timeSec * 0.39) * 7 + Math.sin(timeSec * 0.22) * 3;
-  const tiltIntensity = 0.55 + dramaLevel * 0.72;
-  const camRotateX = (2.1 + Math.sin(timeSec * 0.23) * 0.7) * tiltIntensity;
-  const camRotateY = (-2.1 + Math.cos(timeSec * 0.18) * 0.75) * tiltIntensity;
-  const camRotateZ = (-1.65 - dramaLevel * 1.15) + Math.sin(timeSec * 0.21) * 0.65;
+  // Dynamic 3D angled macro camera rig:
+  // True three-quarter monitor perspective orbiting smoothly across phrases,
+  // deepening on emotional surges, and sweeping into a dramatic low-angle climax hero shot!
+  const handheldX = Math.sin(timeSec * 0.5) * 10 + Math.cos(timeSec * 0.27) * 5;
+  const handheldY = Math.cos(timeSec * 0.41) * 7.5 + Math.sin(timeSec * 0.23) * 3.5;
+  const orbitWaveY = Math.sin(songProgress * Math.PI * 2.2) * 5.2;
+  const orbitWaveX = Math.cos(songProgress * Math.PI * 1.8) * 2.8;
+  const phraseTiltPulse = lineDollyBoost * 52; // subtle dynamic angle shift on each new phrase (~+3.7°)
+  const camRotateY =
+    -17.5 + orbitWaveY - dramaLevel * 4.2 + finalClimaxRamp * 6.5 + Math.sin(timeSec * 0.22) * 1.4;
+  const camRotateX =
+    11.5 + orbitWaveX + dramaLevel * 2.8 - finalClimaxRamp * 6.2 + Math.cos(timeSec * 0.24) * 1.1;
+  const camRotateZ =
+    -3.2 - dramaLevel * 1.8 + finalClimaxRamp * 1.6 + phraseTiltPulse * 0.28 + Math.sin(timeSec * 0.21) * 0.7;
+
+  // Sweeping physical glass glare position tied to camera orbit angle
+  const glassGlarePos = 22 + (camRotateY + 22) * 3.1 + songProgress * 28;
 
   // 3-Layer Parallax (Far 0.18x, Mid 0.42x, Foreground Bokeh 1.38x)
   const deltaX = focusX - headerMinFocusX;
@@ -1045,36 +1075,36 @@ export const CodeFlowScene: React.FC = () => {
             position: 'absolute',
             left: `${rimLightX.toFixed(1)}%`,
             top: '2%',
-            width: 960,
-            height: 600,
+            width: 1120,
+            height: 760,
             transform: 'translate(-50%, -30%)',
             background: `radial-gradient(ellipse at center, rgba(${palette.rimPrimaryRgb}, ${tealRimAlpha.toFixed(
               3
-            )}) 0%, rgba(${palette.rimSecondaryRgb}, ${(tealRimAlpha * 0.48).toFixed(
+            )}) 0%, rgba(${palette.rimSecondaryRgb}, ${(tealRimAlpha * 0.45).toFixed(
               3
-            )}) 44%, transparent 74%)`,
-            filter: 'blur(90px)',
+            )}) 34%, rgba(${palette.rimSecondaryRgb}, ${(tealRimAlpha * 0.12).toFixed(
+              3
+            )}) 58%, transparent 78%)`,
           }}
         />
 
-        {/* Volumetric Diagonal Projector Light Shaft (breathes softly with music energy) */}
+        {/* Volumetric Diagonal Projector Light Shaft (smooth feathered gradient — zero heavy blur cost!) */}
         <div
           style={{
             position: 'absolute',
             left: `${(rimLightX * 0.75 + 10).toFixed(1)}%`,
             top: '-12%',
-            width: 340,
+            width: 520,
             height: 2250,
             transform: 'translateX(-50%) rotate(-22deg)',
-            background: `linear-gradient(180deg, rgba(${
+            background: `linear-gradient(90deg, transparent 0%, rgba(${
               isFinalNow ? palette.shaftClimaxRgb : palette.shaftPrimaryRgb
-            }, ${((0.06 + smoothMusicEnergy * 0.068) * outroGlowFade).toFixed(
+            }, ${((0.055 + smoothMusicEnergy * 0.06) * outroGlowFade).toFixed(
               3
-            )}) 0%, rgba(${palette.shaftMidRgb}, ${(
-              (0.038 + dramaLevel * 0.052) *
+            )}) 36%, rgba(${palette.shaftMidRgb}, ${(
+              (0.042 + dramaLevel * 0.052) *
               outroGlowFade
-            ).toFixed(3)}) 48%, transparent 82%)`,
-            filter: 'blur(68px)',
+            ).toFixed(3)}) 52%, transparent 100%)`,
           }}
         />
 
@@ -1083,13 +1113,14 @@ export const CodeFlowScene: React.FC = () => {
             position: 'absolute',
             left: '50%',
             top: '80%',
-            width: 1120,
-            height: 640,
+            width: 1280,
+            height: 780,
             transform: 'translate(-50%, -50%)',
             background: `radial-gradient(ellipse at center, rgba(${palette.lowerDepthRgb}, ${(
-              0.11 * outroGlowFade
-            ).toFixed(3)}) 0%, rgba(${palette.vignetteRgb}, 0.04) 48%, transparent 78%)`,
-            filter: 'blur(92px)',
+              0.12 * outroGlowFade
+            ).toFixed(3)}) 0%, rgba(${palette.lowerDepthRgb}, ${(
+              0.04 * outroGlowFade
+            ).toFixed(3)}) 44%, transparent 76%)`,
           }}
         />
 
@@ -1142,15 +1173,16 @@ export const CodeFlowScene: React.FC = () => {
             position: 'absolute',
             left: `${ANCHOR_X - 80}px`,
             top: `${ANCHOR_Y}px`,
-            width: 1020,
-            height: 520,
+            width: 1200,
+            height: 680,
             transform: 'translate(-50%, -50%)',
             background: `radial-gradient(ellipse at center, rgba(${palette.activeGlowRgb}, ${amberGlowAlpha.toFixed(
               3
-            )}) 0%, rgba(${palette.activeGlowSecRgb}, ${(amberGlowAlpha * 0.45).toFixed(
+            )}) 0%, rgba(${palette.activeGlowSecRgb}, ${(amberGlowAlpha * 0.42).toFixed(
               3
-            )}) 44%, transparent 76%)`,
-            filter: 'blur(82px)',
+            )}) 36%, rgba(${palette.activeGlowSecRgb}, ${(amberGlowAlpha * 0.1).toFixed(
+              3
+            )}) 60%, transparent 78%)`,
           }}
         />
 
@@ -1161,15 +1193,16 @@ export const CodeFlowScene: React.FC = () => {
               position: 'absolute',
               left: `${ANCHOR_X - 140}px`,
               top: `${ANCHOR_Y + 20}px`,
-              width: 1080,
-              height: 560,
+              width: 1260,
+              height: 740,
               transform: 'translate(-50%, -50%)',
               background: `radial-gradient(ellipse at center, rgba(${palette.emotionalBloomRgb}, ${crimsonEmberAlpha.toFixed(
                 3
-              )}) 0%, rgba(${palette.emotionalBloomSecRgb}, ${(crimsonEmberAlpha * 0.55).toFixed(
+              )}) 0%, rgba(${palette.emotionalBloomSecRgb}, ${(crimsonEmberAlpha * 0.5).toFixed(
                 3
-              )}) 46%, transparent 74%)`,
-              filter: 'blur(90px)',
+              )}) 38%, rgba(${palette.emotionalBloomSecRgb}, ${(crimsonEmberAlpha * 0.12).toFixed(
+                3
+              )}) 62%, transparent 78%)`,
             }}
           />
         )}
@@ -1208,10 +1241,11 @@ export const CodeFlowScene: React.FC = () => {
         })}
       </AbsoluteFill>
 
-      {/* FOREGROUND EXTREME CLOSE-UP CARET-TRACKING CAMERA STAGE (1.0x) */}
+      {/* FOREGROUND 3D ANGLED MACRO CAMERA STAGE (perspective 720px + true preserve-3d Z-depth) */}
       <AbsoluteFill
         style={{
-          perspective: 1400,
+          perspective: 720,
+          perspectiveOrigin: '54% 52%',
           overflow: 'hidden',
         }}
       >
@@ -1222,6 +1256,7 @@ export const CodeFlowScene: React.FC = () => {
             top: 0,
             width: 2600,
             height: 3600,
+            transformStyle: 'preserve-3d',
             transformOrigin: `${ANCHOR_X}px ${ANCHOR_Y}px`,
             transform: `translate3d(${handheldX.toFixed(1)}px, ${handheldY.toFixed(
               1
@@ -1235,6 +1270,90 @@ export const CodeFlowScene: React.FC = () => {
             filter: rackFocusBlur > 0.08 ? `blur(${rackFocusBlur.toFixed(2)}px)` : 'none',
           }}
         >
+          {/* Physical 3D OLED Monitor Backplane (recessed -26px in Z-space with indent guides + sweeping glass glare) */}
+          <div
+            style={{
+              position: 'absolute',
+              left: EDITOR_PAD_LEFT - 36,
+              top: 72,
+              width: 2240,
+              height: 2900,
+              borderRadius: 18,
+              border: `1px solid rgba(${palette.bandTopEdgeRgb}, 0.14)`,
+              background: `linear-gradient(125deg, rgba(12, 16, 28, 0.52) 0%, rgba(${palette.vignetteRgb}, 0.72) 55%, rgba(2, 3, 8, 0.88) 100%)`,
+              transform: 'translateZ(-26px)',
+              overflow: 'hidden',
+              pointerEvents: 'none',
+            }}
+          >
+            {/* Subtle IDE vertical indent guides & perspective grid cues */}
+            {[0, 1, 2, 3, 4].map((col) => (
+              <div
+                key={`guide-${col}`}
+                style={{
+                  position: 'absolute',
+                  left: GUTTER_W + 36 + col * INDENT_STEP * 2,
+                  top: 140,
+                  bottom: 120,
+                  width: 1,
+                  backgroundColor: `rgba(${palette.bandTopEdgeRgb}, ${col === 0 ? 0.1 : 0.045})`,
+                }}
+              />
+            ))}
+            {/* Sweeping diagonal monitor glass glare sheen that reacts to 3D camera orbit */}
+            <div
+              style={{
+                position: 'absolute',
+                left: `${glassGlarePos.toFixed(1)}%`,
+                top: -200,
+                width: 420,
+                height: 3400,
+                transform: 'translateX(-50%) rotate(18deg)',
+                background: `linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, ${(
+                  0.042 * outroGlowFade
+                ).toFixed(3)}) 48%, rgba(${palette.rimPrimaryRgb}, ${(
+                  0.055 * outroGlowFade
+                ).toFixed(3)}) 56%, transparent 100%)`,
+              }}
+            />
+          </div>
+
+          {/* Floating 3D Code Minimap Rail on far right of monitor (recessed -16px in Z-space) */}
+          <div
+            style={{
+              position: 'absolute',
+              left: EDITOR_PAD_LEFT + 1580,
+              top: EDITOR_TOP_OFFSET - 40,
+              width: 88,
+              padding: '18px 12px',
+              borderLeft: `1px solid rgba(${palette.bandTopEdgeRgb}, 0.12)`,
+              backgroundColor: 'rgba(6, 8, 16, 0.42)',
+              transform: 'translateZ(-16px)',
+              opacity: 0.44 * outroGlowFade,
+              filter: 'blur(1.4px)',
+              pointerEvents: 'none',
+            }}
+          >
+            {Array.from({ length: Math.max(10, codeEntries.length + 4) }, (_, mIdx) => {
+              const isCur = mIdx === activeIdx + 2;
+              const barW = 24 + ((mIdx * 19) % 40);
+              return (
+                <div
+                  key={`mm-${mIdx}`}
+                  style={{
+                    height: 6,
+                    width: barW,
+                    marginBottom: 14,
+                    borderRadius: 3,
+                    backgroundColor: isCur
+                      ? `rgba(${palette.bandLeftAccentRgb}, 0.92)`
+                      : 'rgba(148, 163, 184, 0.28)',
+                    boxShadow: isCur ? `0 0 12px rgba(${palette.bandLeftAccentRgb}, 0.7)` : 'none',
+                  }}
+                />
+              );
+            })}
+          </div>
           {/* Dimmed & Softly Blurred VS Code Tab Bar + Breadcrumb */}
           <div
             style={{
@@ -1318,13 +1437,14 @@ export const CodeFlowScene: React.FC = () => {
             </div>
           </div>
 
-          {/* Code Rows inside Virtual Monitor */}
+          {/* Code Rows inside Virtual 3D Monitor */}
           <div
             style={{
               position: 'absolute',
               left: EDITOR_PAD_LEFT,
               top: EDITOR_TOP_OFFSET,
               width: 2300,
+              transformStyle: 'preserve-3d',
             }}
           >
             {/* Row 0: Song Comment */}
@@ -1478,9 +1598,18 @@ export const CodeFlowScene: React.FC = () => {
                     extrapolateRight: 'clamp',
                   });
 
-              // Subtle Editor Detail:
-              // Autocomplete dropdown ONLY on "Tak pernah ku mengerti" (or first non-error autocomplete line)
-              const isMengertiLine = /tak pernah ku mengerti/i.test(line.text);
+              // Subtle Editor Detail 1: Live VS Code selection highlight sweep on emotional words right after typing finishes
+              const selectionStrength =
+                isActive && emotional
+                  ? interpolate(progress, [0.76, 0.96], [0, 1], {
+                      extrapolateLeft: 'clamp',
+                      extrapolateRight: 'clamp',
+                      easing: Easing.out(Easing.cubic),
+                    }) * outroGlowFade
+                  : 0;
+
+              // Subtle Editor Detail 2: Autocomplete dropdown ONLY on first autocomplete line
+              const isMengertiLine = /tak pernah ku mengerti|full of poison/i.test(line.text);
               const showAutocomplete =
                 isActive &&
                 !meta.errorHint &&
@@ -1490,11 +1619,14 @@ export const CodeFlowScene: React.FC = () => {
                 progress > 0.24 &&
                 progress < 0.92;
 
-              // Transparent Dark-Blue Active Highlight Band + Subtle Edge Light
-              const bandAlpha = activeStrength * (0.4 + glowLevel * 0.14) * outroGlowFade;
-              const topEdgeAlpha = activeStrength * (0.24 + glowLevel * 0.16) * outroGlowFade;
-              const botEdgeAlpha = activeStrength * (0.18 + glowLevel * 0.14) * outroGlowFade;
-              const leftAccentAlpha = activeStrength * (0.82 + glowLevel * 0.18) * outroGlowFade;
+              // Physical 3D Z-axis depth: active line floats forward (+34px), older lines recede into depth (-16..-40px)
+              const rowZ = isActive ? 34 : -14 - Math.min(3, dist) * 9;
+
+              // Transparent Active Highlight Band + Subtle Edge Light
+              const bandAlpha = activeStrength * (0.44 + glowLevel * 0.14) * outroGlowFade;
+              const topEdgeAlpha = activeStrength * (0.28 + glowLevel * 0.18) * outroGlowFade;
+              const botEdgeAlpha = activeStrength * (0.2 + glowLevel * 0.16) * outroGlowFade;
+              const leftAccentAlpha = activeStrength * (0.86 + glowLevel * 0.14) * outroGlowFade;
 
               return (
                 <div
@@ -1506,15 +1638,16 @@ export const CodeFlowScene: React.FC = () => {
                     position: 'relative',
                     paddingLeft: 18,
                     marginLeft: -18,
+                    transform: `translateZ(${rowZ.toFixed(1)}px)`,
                     backgroundColor: `rgba(${palette.bandBgRgb}, ${bandAlpha.toFixed(3)})`,
                     borderTop: `1px solid rgba(${palette.bandTopEdgeRgb}, ${topEdgeAlpha.toFixed(3)})`,
                     borderBottom: `1px solid rgba(${palette.bandBotEdgeRgb}, ${botEdgeAlpha.toFixed(3)})`,
                     borderLeft: `4px solid rgba(${palette.bandLeftAccentRgb}, ${leftAccentAlpha.toFixed(3)})`,
                     boxShadow:
                       activeStrength > 0.4
-                        ? `0 0 ${Math.round(44 + glowLevel * 28)}px rgba(${palette.bandShadowRgb}, ${(
-                            0.08 * outroGlowFade +
-                            glowLevel * 0.08
+                        ? `0 22px 48px rgba(0, 0, 0, 0.52), 0 0 ${Math.round(44 + glowLevel * 28)}px rgba(${palette.bandShadowRgb}, ${(
+                            0.1 * outroGlowFade +
+                            glowLevel * 0.09
                           ).toFixed(3)})`
                         : 'none',
                     opacity: rowOpacity,
@@ -1553,7 +1686,8 @@ export const CodeFlowScene: React.FC = () => {
                         activeStrength * outroGlowFade,
                         palette,
                         dramaLevel,
-                        isFinalLine
+                        isFinalLine,
+                        selectionStrength
                       )}
 
                       {isActive && (
@@ -1712,6 +1846,52 @@ export const CodeFlowScene: React.FC = () => {
                       {chrome.exportFooter}
                     </span>
                   </div>
+
+                  {/* Subtle 3D Recessed Terminal Whisper below code (adds live IDE depth without distracting from lyrics) */}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: GUTTER_W,
+                      top: (closeRow + 2) * ROW_STEP + 16,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 18,
+                      padding: '12px 22px',
+                      borderRadius: 8,
+                      border: `1px solid rgba(${palette.bandTopEdgeRgb}, 0.14)`,
+                      backgroundColor: 'rgba(6, 9, 18, 0.56)',
+                      transform: 'translateZ(-18px)',
+                      opacity: 0.32 * outroGlowFade,
+                      filter: 'blur(1.2px)',
+                      fontSize: 22,
+                      color: '#94a3b8',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <span style={{ color: palette.climaxCommentColor }}>▶</span>
+                    <span>{`run ${chrome.fileName}`}</span>
+                    <span style={{ opacity: 0.5 }}>·</span>
+                    <span>{`line ${String(Math.max(1, activeIdx + 1)).padStart(2, '0')}/${String(
+                      Math.max(1, codeEntries.length)
+                    ).padStart(2, '0')}`}</span>
+                    <div
+                      style={{
+                        width: 110,
+                        height: 4,
+                        borderRadius: 99,
+                        backgroundColor: 'rgba(148,163,184,0.18)',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: `${Math.round(songProgress * 100)}%`,
+                          height: '100%',
+                          backgroundColor: `rgb(${palette.bandLeftAccentRgb})`,
+                        }}
+                      />
+                    </div>
+                  </div>
                 </>
               );
             })()}
@@ -1808,17 +1988,15 @@ export const CodeFlowScene: React.FC = () => {
         })}
       </AbsoluteFill>
 
-      {/* Soft Left & Right Edge Blur/Falloff Mask so viewer focus locks cleanly on center */}
+      {/* Soft Left & Right Edge Falloff Mask (pure gradient — fast 60fps, zero slow backdropFilter) */}
       <div
         style={{
           position: 'absolute',
           left: 0,
           top: 0,
           bottom: 0,
-          width: 110,
-          background: `linear-gradient(90deg, rgba(${palette.vignetteRgb},0.88) 0%, rgba(${palette.vignetteRgb},0) 100%)`,
-          backdropFilter: 'blur(2.5px)',
-          WebkitBackdropFilter: 'blur(2.5px)',
+          width: 130,
+          background: `linear-gradient(90deg, rgba(${palette.vignetteOuterRgb},0.92) 0%, rgba(${palette.vignetteRgb},0.42) 48%, rgba(${palette.vignetteRgb},0) 100%)`,
           pointerEvents: 'none',
           zIndex: 28,
         }}
@@ -1829,10 +2007,8 @@ export const CodeFlowScene: React.FC = () => {
           right: 0,
           top: 0,
           bottom: 0,
-          width: 110,
-          background: `linear-gradient(270deg, rgba(${palette.vignetteRgb},0.88) 0%, rgba(${palette.vignetteRgb},0) 100%)`,
-          backdropFilter: 'blur(2.5px)',
-          WebkitBackdropFilter: 'blur(2.5px)',
+          width: 130,
+          background: `linear-gradient(270deg, rgba(${palette.vignetteOuterRgb},0.92) 0%, rgba(${palette.vignetteRgb},0.42) 48%, rgba(${palette.vignetteRgb},0) 100%)`,
           pointerEvents: 'none',
           zIndex: 28,
         }}

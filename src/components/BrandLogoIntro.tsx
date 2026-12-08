@@ -30,11 +30,9 @@ const EASE_CARD_IN = Easing.bezier(0.16, 1, 0.3, 1);
 
 export function getBrandIntroDurationSec(firstLyricStart: number): number {
   if (firstLyricStart <= 0) return 3.6;
-  // Early-vocal songs (< 5s, e.g. The Cure at 3.25s): crisp unified opening with clean breath before vocal
   if (firstLyricStart < 5.0) {
     return Math.max(2.0, Math.min(2.48, firstLyricStart - 0.77));
   }
-  // Longer instrumental intros (e.g. Noah at 6.35s): generous cinematic hold before dissolving into code
   return Math.max(3.2, Math.min(4.2, firstLyricStart - 1.9));
 }
 
@@ -43,10 +41,10 @@ interface BrandLogoIntroProps {
 }
 
 /**
- * Unified Opening Screen:
+ * Unified 3D Opening Screen:
  * - 1:1 frame-accurate Z.YSRNH Trace & Fill brand mark + wordmark
- * - Square Album Cover Art + blurred ambient cover aura + clean Title & Artist (no filename pill)
- * Appears together cleanly at frame 0, then exits via cinema rack-focus push into the code editor.
+ * - 3D orbiting Square Album Cover Art + moving glass glare sheen + clean Title & Artist
+ * Appears together cleanly at frame 0, then dives via 3D perspective push into the angled code monitor.
  */
 export const BrandLogoIntro: React.FC<BrandLogoIntroProps> = ({ durationSec }) => {
   const song = useSong();
@@ -54,7 +52,6 @@ export const BrandLogoIntro: React.FC<BrandLogoIntroProps> = ({ durationSec }) =
   const { fps } = useVideoConfig();
   const realT = frame / fps;
 
-  // Tighten internal trace/reveal slightly on shorter intros so everything settles cleanly before dissolve
   const animSpeed = durationSec < 2.8 ? 1.28 : 1.0;
   const t = realT * animSpeed;
 
@@ -88,7 +85,7 @@ export const BrandLogoIntro: React.FC<BrandLogoIntroProps> = ({ durationSec }) =
           easing: Easing.out(Easing.ease),
         });
 
-  // 3. Fill clip wipes: cream down (-120 -> 0 over 0.72s -> 1.22s), crimson up (120 -> 0 over 0.84s -> 1.34s)
+  // 3. Fill clip wipes
   const clip1Y = interpolate(t, [0.72, 1.22], [-120, 0], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
@@ -100,39 +97,52 @@ export const BrandLogoIntro: React.FC<BrandLogoIntroProps> = ({ durationSec }) =
     easing: EASE_WIPE,
   });
 
-  // 4. Wordmark wipe horizontal (-220 -> 0 over 1.15s -> 1.83s)
+  // 4. Wordmark wipe horizontal
   const wordmarkWipeX = interpolate(t, [1.15, 1.83], [-220, 0], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: EASE_WIPE,
   });
 
-  // 5. Album cover + title/artist appear TOGETHER smoothly alongside the logo
-  const coverIn = interpolate(t, [0.08, 0.92], [0, 1], {
+  // 5. 3D orbiting album cover + diagonal glass glare sheen
+  const coverIn = interpolate(t, [0.06, 0.9], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: EASE_CARD_IN,
   });
-  const coverY = (1 - coverIn) * 30;
-  const coverBlurIn = (1 - coverIn) * 10;
-  const coverSlowZoom = interpolate(realT, [0, durationSec], [0.95, 1.035], {
+  const coverY = (1 - coverIn) * 34;
+  const coverSlowZoom = interpolate(realT, [0, durationSec], [0.94, 1.045], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: Easing.out(Easing.sin),
   });
-  const coverTilt = interpolate(realT, [0, durationSec], [-0.9, 0.7], {
+  const coverRotY = interpolate(realT, [0, durationSec], [-15, 6], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+    easing: Easing.inOut(Easing.sin),
+  });
+  const coverRotX = interpolate(realT, [0, durationSec], [9, 2], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+    easing: Easing.out(Easing.sin),
+  });
+  const coverRotZ = interpolate(realT, [0, durationSec], [-2.2, 0.8], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  const glareX = interpolate(realT, [0.1, durationSec], [-140, 180], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
 
-  const metaIn = interpolate(t, [0.28, 1.08], [0, 1], {
+  const metaIn = interpolate(t, [0.24, 1.04], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: EASE_CARD_IN,
   });
   const metaY = (1 - metaIn) * 20;
 
-  // 6. Smooth unified cinema rack-focus push dissolve into the code editor
+  // 6. Smooth 3D dive-in exit into the angled code monitor
   const exitDur = durationSec < 2.8 ? 0.56 : 0.7;
   const exitStart = Math.max(1.5, durationSec - exitDur);
   const exitProgress = interpolate(realT, [exitStart, durationSec], [0, 1], {
@@ -147,14 +157,15 @@ export const BrandLogoIntro: React.FC<BrandLogoIntroProps> = ({ durationSec }) =
       extrapolateRight: 'clamp',
       easing: Easing.out(Easing.sin),
     }) +
-    exitProgress * 0.085;
-  const exitBlur = exitProgress * 11;
+    exitProgress * 0.14;
+  const stageExitRotY = exitProgress * -16;
+  const stageExitRotX = exitProgress * 8;
+  const exitBlur = exitProgress * 9;
 
-  // Ambient aura intensifies as cover & logo appear, then melts away with exit
   const auraAlpha = interpolate(
     realT,
     [0.05, Math.min(1.1, exitStart - 0.1), exitStart, durationSec],
-    [0.04, 0.24, 0.22, 0],
+    [0.05, 0.25, 0.22, 0],
     {
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
@@ -173,17 +184,25 @@ export const BrandLogoIntro: React.FC<BrandLogoIntroProps> = ({ durationSec }) =
         justifyContent: 'center',
         alignItems: 'center',
         overflow: 'hidden',
+        perspective: 920,
         zIndex: 90,
         pointerEvents: 'none',
       }}
     >
-      {/* Full-bleed blurred album cover color aura in the darkroom */}
+      {/* Fast downscaled blurred album cover aura (16x fewer pixels to blur -> fast 60fps!) */}
       {song.cover && (
-        <AbsoluteFill
+        <div
           style={{
+            position: 'absolute',
+            left: '50%',
+            top: '48%',
+            width: 270,
+            height: 480,
+            marginLeft: -135,
+            marginTop: -240,
             opacity: auraAlpha,
-            transform: `scale(${(1.32 + exitProgress * 0.1).toFixed(3)})`,
-            filter: 'blur(72px) saturate(1.25)',
+            transform: `scale(${(4.6 + exitProgress * 0.4).toFixed(3)})`,
+            filter: 'blur(22px) saturate(1.25)',
           }}
         >
           <Img
@@ -194,25 +213,28 @@ export const BrandLogoIntro: React.FC<BrandLogoIntroProps> = ({ durationSec }) =
               objectFit: 'cover',
             }}
           />
-        </AbsoluteFill>
+        </div>
       )}
 
-      {/* Subtle darkroom cinema vignette */}
+      {/* Darkroom cinema vignette */}
       <AbsoluteFill
         style={{
           background:
-            'radial-gradient(ellipse 74% 64% at 50% 48%, rgba(5,6,10,0.34) 0%, rgba(5,6,10,0.78) 62%, rgba(2,3,6,0.97) 100%)',
+            'radial-gradient(ellipse 74% 64% at 50% 48%, rgba(5,6,10,0.32) 0%, rgba(5,6,10,0.78) 62%, rgba(2,3,6,0.97) 100%)',
         }}
       />
 
-      {/* Unified Center Composition: Z.YSRNH Logo + Album Art + Title & Artist */}
+      {/* Unified 3D Center Composition: Z.YSRNH Logo + 3D Album Art + Title & Artist */}
       <div
         style={{
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          transform: `translateY(-24px) scale(${stageScale.toFixed(4)})`,
-          filter: exitBlur > 0.12 ? `blur(${exitBlur.toFixed(2)}px)` : 'none',
+          transformStyle: 'preserve-3d',
+          transform: `translateY(-24px) scale(${stageScale.toFixed(4)}) rotateY(${stageExitRotY.toFixed(
+            2
+          )}deg) rotateX(${stageExitRotX.toFixed(2)}deg)`,
+          filter: exitBlur > 0.15 ? `blur(${exitBlur.toFixed(2)}px)` : 'none',
           paddingLeft: 64,
           paddingRight: 64,
         }}
@@ -221,7 +243,7 @@ export const BrandLogoIntro: React.FC<BrandLogoIntroProps> = ({ durationSec }) =
         <div
           style={{
             marginBottom: 24,
-            filter: 'drop-shadow(0 0 24px rgba(239, 223, 197, 0.2))',
+            filter: 'drop-shadow(0 0 22px rgba(239, 223, 197, 0.2))',
           }}
         >
           <svg
@@ -300,43 +322,55 @@ export const BrandLogoIntro: React.FC<BrandLogoIntroProps> = ({ durationSec }) =
           </svg>
         </div>
 
-        {/* Center Hero: Square Album Cover Art */}
+        {/* Center Hero: 3D Perspective Orbiting Album Cover Art */}
         {song.cover && (
-          <div
-            style={{
-              position: 'relative',
-              width: 430,
-              height: 430,
-              borderRadius: 16,
-              overflow: 'hidden',
-              opacity: coverIn,
-              transform: `translateY(${coverY.toFixed(1)}px) scale(${coverSlowZoom.toFixed(
-                4
-              )}) rotate(${coverTilt.toFixed(2)}deg)`,
-              filter: coverBlurIn > 0.15 ? `blur(${coverBlurIn.toFixed(2)}px)` : 'none',
-              border: '1px solid rgba(255, 255, 255, 0.18)',
-              boxShadow:
-                '0 34px 96px rgba(0, 0, 0, 0.88), 0 0 64px rgba(239, 223, 197, 0.08)',
-              marginBottom: 34,
-            }}
-          >
-            <Img
-              src={song.cover}
-              style={{
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-              }}
-            />
+          <div style={{ perspective: 860, marginBottom: 34 }}>
             <div
               style={{
-                position: 'absolute',
-                inset: 0,
-                boxShadow:
-                  'inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -24px 44px rgba(0, 0, 0, 0.32)',
+                position: 'relative',
+                width: 430,
+                height: 430,
                 borderRadius: 16,
+                overflow: 'hidden',
+                opacity: coverIn,
+                transform: `translateY(${coverY.toFixed(1)}px) scale(${coverSlowZoom.toFixed(
+                  4
+                )}) rotateY(${coverRotY.toFixed(2)}deg) rotateX(${coverRotX.toFixed(
+                  2
+                )}deg) rotateZ(${coverRotZ.toFixed(2)}deg)`,
+                border: '1px solid rgba(255, 255, 255, 0.2)',
+                boxShadow:
+                  '22px 34px 82px rgba(0, 0, 0, 0.9), -6px -4px 28px rgba(239, 223, 197, 0.08)',
               }}
-            />
+            >
+              <Img
+                src={song.cover}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                }}
+              />
+              {/* Sweeping diagonal glass light reflection across the 3D cover */}
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: -40,
+                  background:
+                    'linear-gradient(112deg, transparent 34%, rgba(255,255,255,0.22) 50%, transparent 64%)',
+                  transform: `translateX(${glareX.toFixed(1)}%)`,
+                }}
+              />
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  boxShadow:
+                    'inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -24px 44px rgba(0, 0, 0, 0.34)',
+                  borderRadius: 16,
+                }}
+              />
+            </div>
           </div>
         )}
 

@@ -38,6 +38,37 @@ const CHECK_DIR = path.join(OUT_DIR, 'check');
 const VIDEO_OUT_PATH = path.join(OUT_DIR, 'video.mp4');
 const UI_HTML_PATH = path.join(ROOT_DIR, 'scripts', 'studio-ui.html');
 
+function sanitizeFilenamePart(raw: string, fallback: string): string {
+  const words = raw
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return fallback;
+  return words
+    .slice(0, 5)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join('');
+}
+
+function buildBrandedVideoFilename(): string {
+  const ov = readJsonSafe<SongOverrides>(OVERRIDES_PATH, {});
+  const sg = readJsonSafe<SongConfig | null>(path.join(GENERATED_DIR, 'song.json'), null);
+  const title = sanitizeFilenamePart(ov.title || sg?.title || 'Untitled', 'Untitled');
+  const artist = sanitizeFilenamePart(ov.artist || sg?.artist || 'Artist', 'Artist');
+  const baseName = `ZYSRNH_${title}_${artist}_60fps.mp4`;
+  const targetAbs = path.join(OUT_DIR, baseName);
+  // If browser currently locks the exact same file on Windows, fall back cleanly with short suffix
+  if (fs.existsSync(targetAbs)) {
+    try {
+      fs.unlinkSync(targetAbs);
+    } catch {
+      return `ZYSRNH_${title}_${artist}_60fps_${Date.now().toString().slice(-4)}.mp4`;
+    }
+  }
+  return baseName;
+}
+
 function getLatestRenderedVideoPath(): string | null {
   if (!fs.existsSync(OUT_DIR)) return null;
   const candidates = fs
@@ -903,7 +934,8 @@ const server = http.createServer(async (req, res) => {
     // POST 1-Click Auto Generate: Prepare ML + Render MP4 automatically
     if (method === 'POST' && pathname === '/api/auto-generate') {
       fs.mkdirSync(OUT_DIR, { recursive: true });
-      const uniqueRelOut = `out/render-${Date.now()}.mp4`;
+      const fileName = buildBrandedVideoFilename();
+      const uniqueRelOut = `out/${fileName}`;
       const uniqueAbsOut = path.join(ROOT_DIR, uniqueRelOut);
       const chainCmd =
         `npm run prepare && npx remotion render src/index.ts SongVideo ${uniqueRelOut} --codec=h264 --crf=15 --pixel-format=yuv420p --audio-bitrate=320k --width=1080 --height=1920`;
@@ -914,11 +946,6 @@ const server = http.createServer(async (req, res) => {
         [],
         () => {
           cleanupOldRenders(uniqueAbsOut);
-          try {
-            fs.copyFileSync(uniqueAbsOut, VIDEO_OUT_PATH);
-          } catch {
-            // ignore if locked by browser
-          }
         }
       );
       if (!started) {
@@ -929,14 +956,15 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // POST render final MP4 video (render to unique filename to prevent Windows EPERM lock if <video> is open)
+    // POST render final MP4 video with clean ZYSRNH_<Title>_<Artist>_60fps.mp4 naming
     if (method === 'POST' && pathname === '/api/render') {
       fs.mkdirSync(OUT_DIR, { recursive: true });
-      const uniqueRelOut = `out/render-${Date.now()}.mp4`;
+      const fileName = buildBrandedVideoFilename();
+      const uniqueRelOut = `out/${fileName}`;
       const uniqueAbsOut = path.join(ROOT_DIR, uniqueRelOut);
       const started = startBackgroundJob(
         'render',
-        'Merender video MP4 1080x1920 (Remotion + H.264)...',
+        `Merender ${fileName} (1080x1920 60fps H.264)...`,
         'npx',
         [
           'remotion',
@@ -953,12 +981,6 @@ const server = http.createServer(async (req, res) => {
         ],
         () => {
           cleanupOldRenders(uniqueAbsOut);
-          // Also try copying to out/video.mp4 for CLI convenience if not locked
-          try {
-            fs.copyFileSync(uniqueAbsOut, VIDEO_OUT_PATH);
-          } catch {
-            // Browser may hold lock on out/video.mp4; /media/video serves latest render-*.mp4 automatically
-          }
         }
       );
       if (!started) {
@@ -1012,7 +1034,7 @@ const server = http.createServer(async (req, res) => {
         res,
         targetVideo,
         'video/mp4',
-        dl ? 'videovode-lyric-video.mp4' : undefined
+        dl ? path.basename(targetVideo) : undefined
       );
       return;
     }
